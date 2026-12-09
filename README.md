@@ -50,7 +50,7 @@ A WordPress CMS project for the V29 architectural collective. Built on a custom 
 
 ## Sync from live
 
-`ddev sync` mirrors the live site into the local environment: it imports the live database, rewrites the site URL to the local one, and mirrors `wp-content/uploads`.
+`ddev sync` mirrors the live site into the local environment: it imports the live database, rewrites the site URL to the local one, and mirrors `wp-content/uploads`. It also installs the same WordPress core and plugin versions locally as on live, even with `--skip-db` and `--skip-files`.
 
 Prerequisites:
 

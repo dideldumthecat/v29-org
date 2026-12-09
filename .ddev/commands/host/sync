@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-## Description: Mirror the live site (database + uploads) into DDEV
+## Description: Mirror the live site (database + uploads) into DDEV and match its WordPress core and plugin versions
 ## Usage: sync [--skip-db] [--skip-files]
 ## Example: "ddev sync"
 
@@ -65,6 +65,19 @@ if [ "$skip_files" = false ]; then
   mkdir -p wp-content/uploads
   rsync -az --delete "$SYNC_SSH_HOST:$SYNC_REMOTE_PATH/wp-content/uploads/" wp-content/uploads/
 fi
+
+echo "Matching WordPress core and plugin versions to live ..."
+live_core_version=$(ssh "$SYNC_SSH_HOST" "$remote_wp_cli core version" | tr -d '[:space:]')
+ddev wp core update --version="$live_core_version" --force >/dev/null
+ddev wp core update-db >/dev/null
+
+ssh "$SYNC_SSH_HOST" "$remote_wp_cli plugin list --fields=name,version,status --format=csv" \
+  | tail -n +2 \
+  | while IFS=, read -r plugin_name plugin_version plugin_status; do
+      case "$plugin_status" in dropin|must-use) continue ;; esac
+      echo "  $plugin_name $plugin_version"
+      ddev wp plugin install "$plugin_name" --version="$plugin_version" --force </dev/null >/dev/null
+    done
 
 ddev wp cache flush >/dev/null || true
 rm -rf wp-content/cache/* || true
