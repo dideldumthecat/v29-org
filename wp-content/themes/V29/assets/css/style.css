@@ -148,6 +148,10 @@ a:hover {
     opacity: 0;
 }
 
+#bg-a {
+    opacity: 1;
+}
+
 .year,
 .year-compressed {
     position: sticky;

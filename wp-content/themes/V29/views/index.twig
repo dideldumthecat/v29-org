@@ -3,12 +3,44 @@
 {% block content %}
     <h1 class="sr-only">V29 ist ein sozial-ökologisches Kollektivbauprojekt</h1>
         <div class="timeline-bg">
-            <img id="bg-a" class="no-lazy">
+            <img id="bg-a" class="no-lazy" src="/wp-content/themes/V29/assets/images/bg_a.webp" fetchpriority="high">
             <img id="bg-b" class="no-lazy">
         </div>
 
         <section class="section top">
-            <video class="title-video" id="title-video" autoplay muted loop playsinline preload="auto"></video>
+            <video class="title-video" id="title-video" muted loop playsinline preload="auto"></video>
+            <script>
+                (function () {
+                    var video = document.getElementById("title-video");
+                    var background = document.getElementById("bg-a");
+                    var hero = window.V29Hero = { mayPlay: false };
+
+                    hero.selectSource = function () {
+                        var width = window.innerWidth;
+                        var breakpoint = width <= 500 ? "mobile" : width <= 800 ? "middle" : "desktop";
+                        var source = "/wp-content/themes/V29/assets/video/logoanimation-" + breakpoint + ".mp4?v=1.0";
+
+                        if (video.getAttribute("src") === source) return;
+
+                        video.src = source;
+                        if (hero.mayPlay) video.play().catch(function () {});
+                    };
+
+                    function start() {
+                        hero.mayPlay = true;
+                        video.play().catch(function () {});
+                    }
+
+                    hero.selectSource();
+
+                    if (background.complete) {
+                        start();
+                    } else {
+                        background.addEventListener("load", start, { once: true });
+                        background.addEventListener("error", start, { once: true });
+                    }
+                })();
+            </script>
 
             <div class="timeline-controls">
                 <button id="timeline-start">Start</button>
@@ -55,10 +87,10 @@
                                     <div class="cell media-cell"
                                         style="grid-row: {{ row.grid_row }}; grid-column: {{ item.col_start }} / span {{ item.span }}">
                                         {% if item.thumb.format == 'video' %}
-                                            <video class="thumbnail no-lazy" src="{{ item.thumb.src }}" muted autoplay loop playsinline preload="auto"
+                                            <video class="thumbnail no-lazy" data-src="{{ item.thumb.src }}" muted autoplay loop playsinline preload="auto"
                                                 data-media="{{ item.media_json|e('html') }}"></video>
                                         {% else %}
-                                            <img class="thumbnail no-lazy" src="{{ item.thumb.src }}" alt="{{ item.title }}"
+                                            <img class="thumbnail no-lazy" data-src="{{ item.thumb.src }}" alt="{{ item.title }}"
                                                 data-media="{{ item.media_json|e('html') }}" />
                                         {% endif %}
                                     </div>

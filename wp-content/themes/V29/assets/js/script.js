@@ -386,15 +386,19 @@ impressumClose.addEventListener("click", () => {
 // ------------------------------
 
 const bgImages = [
-    { x: 0, src: "wp-content/themes/V29/assets/images/bg_a.webp" },
-    { x: 2000, src: "wp-content/themes/V29/assets/images/bg_b.webp" },
-    { x: 4000, src: "wp-content/themes/V29/assets/images/bg_c.webp" }
+    { x: 0, src: "/wp-content/themes/V29/assets/images/bg_a.webp" },
+    { x: 2000, src: "/wp-content/themes/V29/assets/images/bg_b.webp" },
+    { x: 4000, src: "/wp-content/themes/V29/assets/images/bg_c.webp" }
 ];
 
 const bgA = document.getElementById("bg-a");
 const bgB = document.getElementById("bg-b");
 
+let backgroundsLoaded = false;
+
 function updateBackground() {
+    if (!backgroundsLoaded) return;
+
     const scrollX = timelineContainer.scrollLeft;
 
     // Index berechnen
@@ -434,31 +438,16 @@ timelineContainer.addEventListener("scroll", updateBackground);
 // ------------------------------
 
 const titleVideo = document.getElementById("title-video");
-const videoBase = "/wp-content/themes/V29/assets/video/logoanimation-";
-let currentVideoSource = "";
-
-function selectVideoSource() {
-    const width = window.innerWidth;
-    const breakpoint = width <= 500 ? "mobile" : width <= 800 ? "middle" : "desktop";
-    const source = `${videoBase}${breakpoint}.mp4?v=1.0`;
-
-    if (source === currentVideoSource) return;
-
-    currentVideoSource = source;
-    titleVideo.src = source;
-}
 
 function playTitleVideo() {
-    titleVideo.play().catch(() => {});
+    if (window.V29Hero.mayPlay) titleVideo.play().catch(() => {});
 }
-
-selectVideoSource();
 
 let resizeTimeout;
 
 window.addEventListener("resize", () => {
     clearTimeout(resizeTimeout);
-    resizeTimeout = setTimeout(selectVideoSource, 150);
+    resizeTimeout = setTimeout(window.V29Hero.selectSource, 150);
 });
 
 const videoObserver = new IntersectionObserver((entries) => {
@@ -470,6 +459,45 @@ videoObserver.observe(titleVideo);
 document.addEventListener("visibilitychange", () => {
     document.hidden ? titleVideo.pause() : playTitleVideo();
 });
+
+// ------------------------------
+// Nachladen nach dem Hero-Video
+// ------------------------------
+// Thumbnails tragen ihre Quelle in data-src und bekommen sie von links nach
+// rechts zugewiesen; danach werden bg_b und bg_c vorgeladen, erst dann
+// überblendet updateBackground.
+let deferredMediaStarted = false;
+
+function loadDeferredMedia() {
+    if (deferredMediaStarted) return;
+    deferredMediaStarted = true;
+
+    [...document.querySelectorAll(".thumbnail[data-src]")]
+        .map((thumbnail) => ({ thumbnail, rect: thumbnail.getBoundingClientRect() }))
+        .sort((a, b) => a.rect.left - b.rect.left || a.rect.top - b.rect.top)
+        .forEach(({ thumbnail }) => {
+            thumbnail.src = thumbnail.dataset.src;
+        });
+
+    Promise.all(
+        bgImages.slice(1).map(({ src }) => new Promise((resolve) => {
+            const image = new Image();
+            image.onload = resolve;
+            image.src = src;
+        }))
+    ).then(() => {
+        backgroundsLoaded = true;
+        updateBackground();
+    });
+}
+
+if (titleVideo.readyState === HTMLMediaElement.HAVE_ENOUGH_DATA) {
+    loadDeferredMedia();
+} else {
+    titleVideo.addEventListener("canplaythrough", loadDeferredMedia, { once: true });
+}
+
+document.addEventListener("DOMContentLoaded", () => setTimeout(loadDeferredMedia, 6000));
 
 // ------------------------------
 // Lazy Loading (ohne BG!)
