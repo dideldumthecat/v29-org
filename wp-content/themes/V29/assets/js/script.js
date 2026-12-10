@@ -463,21 +463,14 @@ document.addEventListener("visibilitychange", () => {
 // ------------------------------
 // Nachladen nach dem Hero-Video
 // ------------------------------
-// Thumbnails tragen ihre Quelle in data-src und bekommen sie von links nach
-// rechts zugewiesen; danach werden bg_b und bg_c vorgeladen, erst dann
-// überblendet updateBackground.
+// bg_b und bg_c werden vorgeladen, erst dann überblendet updateBackground;
+// danach bekommen die Thumbnails, die ihre Quelle in data-src tragen, diese
+// von links nach rechts zugewiesen.
 let deferredMediaStarted = false;
 
 function loadDeferredMedia() {
     if (deferredMediaStarted) return;
     deferredMediaStarted = true;
-
-    [...document.querySelectorAll(".thumbnail[data-src]")]
-        .map((thumbnail) => ({ thumbnail, rect: thumbnail.getBoundingClientRect() }))
-        .sort((a, b) => a.rect.left - b.rect.left || a.rect.top - b.rect.top)
-        .forEach(({ thumbnail }) => {
-            thumbnail.src = thumbnail.dataset.src;
-        });
 
     Promise.all(
         bgImages.slice(1).map(({ src }) => new Promise((resolve) => {
@@ -489,15 +482,35 @@ function loadDeferredMedia() {
         backgroundsLoaded = true;
         updateBackground();
     });
+
+    [...document.querySelectorAll(".thumbnail[data-src]")]
+        .map((thumbnail) => ({ thumbnail, rect: thumbnail.getBoundingClientRect() }))
+        .sort((a, b) => a.rect.left - b.rect.left || a.rect.top - b.rect.top)
+        .forEach(({ thumbnail }) => {
+            thumbnail.src = thumbnail.dataset.src;
+        });
 }
 
-if (titleVideo.readyState === HTMLMediaElement.HAVE_ENOUGH_DATA) {
+// buffered.end der letzten Range erreicht die Dauer, sobald das Video komplett geladen ist.
+function loadDeferredMediaWhenHeroBuffered() {
+    const { buffered, duration } = titleVideo;
+
+    if (buffered.length && buffered.end(buffered.length - 1) >= duration - 0.1) {
+        loadDeferredMedia();
+    }
+}
+
+titleVideo.addEventListener("progress", loadDeferredMediaWhenHeroBuffered);
+titleVideo.addEventListener("loadeddata", loadDeferredMediaWhenHeroBuffered);
+titleVideo.addEventListener("error", loadDeferredMedia);
+
+if (titleVideo.error) {
     loadDeferredMedia();
 } else {
-    titleVideo.addEventListener("canplaythrough", loadDeferredMedia, { once: true });
+    loadDeferredMediaWhenHeroBuffered();
 }
 
-document.addEventListener("DOMContentLoaded", () => setTimeout(loadDeferredMedia, 6000));
+document.addEventListener("DOMContentLoaded", () => setTimeout(loadDeferredMedia, 30000));
 
 // ------------------------------
 // Lazy Loading (ohne BG!)
