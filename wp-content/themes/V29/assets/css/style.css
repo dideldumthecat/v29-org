@@ -106,6 +106,7 @@ a:hover {
     object-fit: contain;
     display: block;
     z-index: 1;
+    mix-blend-mode: screen;
 }
 
 .timeline-section {
