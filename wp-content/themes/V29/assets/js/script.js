@@ -463,10 +463,33 @@ document.addEventListener("visibilitychange", () => {
 // ------------------------------
 // Nachladen nach dem Hero-Video
 // ------------------------------
-// bg_b und bg_c werden vorgeladen, erst dann überblendet updateBackground;
-// danach bekommen die Thumbnails, die ihre Quelle in data-src tragen, diese
-// von links nach rechts zugewiesen.
+// bg_b und bg_c werden vorgeladen, erst dann überblendet updateBackground.
+// Thumbnails tragen ihre Quelle in data-src: thumbnailLoader weist sie zu,
+// sobald ein Thumbnail in die Nähe des sichtbaren Timeline-Ausschnitts kommt;
+// thumbnailPlayer spielt die Thumbnail-Videos nur, solange sie sichtbar sind.
+// Beobachtet wird erst, nachdem das Laden die Timeline auf "Heute" gescrollt hat.
 let deferredMediaStarted = false;
+
+const timelinePositioned = new Promise((resolve) => {
+    window.addEventListener("load", () => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+    });
+});
+
+const thumbnailLoader = new IntersectionObserver((entries) => {
+    entries.forEach(({ target, isIntersecting }) => {
+        if (!isIntersecting) return;
+
+        target.src = target.dataset.src;
+        thumbnailLoader.unobserve(target);
+    });
+}, { root: timelineContainer, rootMargin: "0px 150% 0px 150%" });
+
+const thumbnailPlayer = new IntersectionObserver((entries) => {
+    entries.forEach(({ target, isIntersecting }) => {
+        isIntersecting ? target.play().catch(() => {}) : target.pause();
+    });
+});
 
 function loadDeferredMedia() {
     if (deferredMediaStarted) return;
@@ -483,38 +506,14 @@ function loadDeferredMedia() {
         updateBackground();
     });
 
-    [...document.querySelectorAll(".thumbnail[data-src]")]
-        .map((thumbnail) => ({ thumbnail, rect: thumbnail.getBoundingClientRect() }))
-        .sort((a, b) => a.rect.left - b.rect.left || a.rect.top - b.rect.top)
-        .forEach(({ thumbnail }) => {
-            thumbnail.src = thumbnail.dataset.src;
+    timelinePositioned.then(() => {
+        document.querySelectorAll(".thumbnail[data-src]").forEach((thumbnail) => {
+            thumbnailLoader.observe(thumbnail);
+            if (thumbnail.tagName === "VIDEO") thumbnailPlayer.observe(thumbnail);
         });
+    });
 }
 
-// buffered.end der letzten Range erreicht die Dauer, sobald das Video komplett geladen ist.
-function loadDeferredMediaWhenHeroBuffered() {
-    const { buffered, duration } = titleVideo;
+window.V29Hero.firstLoad.then(loadDeferredMedia);
 
-    if (buffered.length && buffered.end(buffered.length - 1) >= duration - 0.1) {
-        loadDeferredMedia();
-    }
-}
-
-titleVideo.addEventListener("progress", loadDeferredMediaWhenHeroBuffered);
-titleVideo.addEventListener("loadeddata", loadDeferredMediaWhenHeroBuffered);
-titleVideo.addEventListener("error", loadDeferredMedia);
-
-if (titleVideo.error) {
-    loadDeferredMedia();
-} else {
-    loadDeferredMediaWhenHeroBuffered();
-}
-
-document.addEventListener("DOMContentLoaded", () => setTimeout(loadDeferredMedia, 30000));
-
-// ------------------------------
-// Lazy Loading (ohne BG!)
-// ------------------------------
-document.querySelectorAll("img:not(.no-lazy)").forEach(img => {
-    img.loading = "lazy";
-});
+document.addEventListener("DOMContentLoaded", () => setTimeout(loadDeferredMedia, 60000));

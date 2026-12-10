@@ -14,31 +14,95 @@
                     var video = document.getElementById("title-video");
                     var background = document.getElementById("bg-a");
                     var hero = window.V29Hero = { mayPlay: false };
+                    var backgroundReady = background.complete;
+                    var videoReady = false;
+                    var currentSource = null;
+                    var objectUrl = null;
+                    var controller = null;
+                    var resolveFirstLoad;
 
-                    hero.selectSource = function () {
-                        var width = window.innerWidth;
-                        var breakpoint = width <= 500 ? "mobile" : width <= 800 ? "middle" : "desktop";
-                        var source = "/wp-content/themes/V29/assets/video/logoanimation-" + breakpoint + ".mp4?v=1.0";
-
-                        if (video.getAttribute("src") === source) return;
-
-                        video.src = source;
-                        if (hero.mayPlay) video.play().catch(function () {});
-                    };
+                    hero.firstLoad = new Promise(function (resolve) { resolveFirstLoad = resolve; });
 
                     function start() {
+                        if (hero.mayPlay) return;
+
                         hero.mayPlay = true;
                         video.play().catch(function () {});
                     }
 
+                    function startWhenReady() {
+                        if (backgroundReady && videoReady) start();
+                    }
+
+                    function loadHero(source) {
+                        var startedAt = performance.now();
+
+                        if (controller) controller.abort();
+                        controller = new AbortController();
+
+                        var signal = controller.signal;
+
+                        if (currentSource) {
+                            video.removeAttribute("src");
+                            video.load();
+                        }
+
+                        if (objectUrl) {
+                            URL.revokeObjectURL(objectUrl);
+                            objectUrl = null;
+                        }
+
+                        currentSource = source;
+                        hero.mayPlay = false;
+                        videoReady = false;
+
+                        fetch(source, { signal: signal })
+                            .then(function (response) {
+                                if (!response.ok) throw new Error("HTTP " + response.status);
+
+                                return response.blob();
+                            })
+                            .then(function (blob) {
+                                if (signal.aborted) return;
+
+                                objectUrl = URL.createObjectURL(blob);
+                                video.src = objectUrl;
+                                resolveFirstLoad();
+                            })
+                            .catch(function (error) {
+                                if (error.name === "AbortError") return;
+
+                                video.src = source;
+                                resolveFirstLoad();
+                            });
+                    }
+
+                    hero.selectSource = function () {
+                        var width = window.innerWidth;
+                        var breakpoint = width <= 500 ? "mobile" : width <= 800 ? "middle" : "desktop";
+                        var base = "/wp-content/themes/V29/assets/";
+                        var source = base + "video/logoanimation-" + breakpoint + ".mp4?v=1.1";
+
+                        if (source === currentSource) return;
+
+                        video.poster = base + "images/poster-" + breakpoint + ".webp?v=1.1";
+                        loadHero(source);
+                    };
+
                     hero.selectSource();
 
-                    if (background.complete) {
-                        start();
-                    } else {
-                        background.addEventListener("load", start, { once: true });
-                        background.addEventListener("error", start, { once: true });
-                    }
+                    background.addEventListener("load", function () { backgroundReady = true; startWhenReady(); });
+                    background.addEventListener("error", function () { backgroundReady = true; startWhenReady(); });
+                    video.addEventListener("canplay", function () { videoReady = true; startWhenReady(); });
+                    video.addEventListener("error", function () {
+                        if (!objectUrl || video.src !== objectUrl) return;
+
+                        var failedUrl = objectUrl;
+
+                        objectUrl = null;
+                        video.src = currentSource;
+                        URL.revokeObjectURL(failedUrl);
+                    });
                 })();
             </script>
 
@@ -87,10 +151,10 @@
                                     <div class="cell media-cell"
                                         style="grid-row: {{ row.grid_row }}; grid-column: {{ item.col_start }} / span {{ item.span }}">
                                         {% if item.thumb.format == 'video' %}
-                                            <video class="thumbnail no-lazy" data-src="{{ item.thumb.src }}" muted autoplay loop playsinline preload="auto"
+                                            <video class="thumbnail" data-src="{{ item.thumb.src }}" muted loop playsinline preload="auto"
                                                 data-media="{{ item.media_json|e('html') }}"></video>
                                         {% else %}
-                                            <img class="thumbnail no-lazy" data-src="{{ item.thumb.src }}" alt="{{ item.title }}"
+                                            <img class="thumbnail" data-src="{{ item.thumb.src }}" alt="{{ item.title }}"
                                                 data-media="{{ item.media_json|e('html') }}" />
                                         {% endif %}
                                     </div>
