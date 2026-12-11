@@ -93,7 +93,7 @@
 
                     background.addEventListener("load", function () { backgroundReady = true; startWhenReady(); });
                     background.addEventListener("error", function () { backgroundReady = true; startWhenReady(); });
-                    video.addEventListener("canplay", function () { videoReady = true; startWhenReady(); });
+                    video.addEventListener("loadedmetadata", function () { videoReady = true; startWhenReady(); });
                     video.addEventListener("error", function () {
                         if (!objectUrl || video.src !== objectUrl) return;
 
