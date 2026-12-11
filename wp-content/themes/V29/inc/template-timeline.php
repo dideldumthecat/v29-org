@@ -136,6 +136,15 @@ function v29_build_media_item( $post_id, $col_map ) {
 
     $media = [];
     foreach ( $gallery as $entry ) {
+        if ( ( $entry['slide_type'] ?? 'media' ) === 'page' ) {
+            $page_id = (int) ( $entry['page'] ?? 0 );
+            $html    = trim( v29_get_page_content_by_id( $page_id ) );
+            if ( $html !== '' ) {
+                $media[] = [ 'format' => 'page', 'html' => $html, 'title' => get_post_field( 'post_title', $page_id ) ];
+            }
+            continue;
+        }
+
         $file = $entry['file'] ?? null;
         if ( empty( $file['url'] ) ) {
             continue;
@@ -149,10 +158,12 @@ function v29_build_media_item( $post_id, $col_map ) {
         ];
     }
 
+    $thumbs = array_filter( $media, fn( $slide ) => $slide['format'] !== 'page' );
+
     return [
         'item_type'  => 'media',
         'title'      => get_the_title( $post_id ),
-        'thumb'      => $media[0] ?? null,      // first item is the thumbnail
+        'thumb'      => reset( $thumbs ) ?: null,   // first non-page slide is the thumbnail
         'media_json' => wp_json_encode( $media, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ),
         'col_start'  => v29_date_to_column( $start, $col_map ) ?: 2,
         'col_end'    => $end ? v29_date_to_column( $end, $col_map ) : null,
@@ -177,9 +188,14 @@ function v29_apply_spans( $items, $last_col ) {
     return $items;
 }
 
+function v29_get_page_content_by_id( $page_id ) {
+    $page = $page_id ? get_post( $page_id ) : null;
+    return $page && 'publish' === $page->post_status ? v29_force_link_targets( apply_filters( 'the_content', $page->post_content ) ) : '';
+}
+
 function v29_get_page_content( $slug ) {
     $page = get_page_by_path( $slug );
-    return $page ? v29_force_link_targets( apply_filters( 'the_content', $page->post_content ) ) : '';
+    return $page ? v29_get_page_content_by_id( $page->ID ) : '';
 }
 
 function v29_get_timeline_rows() {

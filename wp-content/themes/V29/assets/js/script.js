@@ -26,10 +26,20 @@ const monthsPerYear = (window.V29Timeline && window.V29Timeline.monthsPerYear) |
 // ------------------------------
 // Lightbox-Funktionen
 // ------------------------------
+function loadEmbed(item) {
+    item.querySelectorAll("iframe[data-src]").forEach((frame) => {
+        frame.src = frame.dataset.src;
+        frame.removeAttribute("data-src");
+    });
+}
+
 function updateActiveMedia() {
     const items = document.querySelectorAll(".lightbox-item");
 
     items.forEach((item, i) => {
+        item.classList.toggle("is-active", i === activeIndex);
+        if (Math.abs(i - activeIndex) <= 1) loadEmbed(item);
+
         const video = item.querySelector("video");
 
         if (video) {
@@ -43,6 +53,23 @@ function updateActiveMedia() {
     });
 }
 
+function buildPageSlide(media) {
+    const page = document.createElement("div");
+    page.className = "lightbox-content";
+
+    // The parsed template content is inert, so iframes only start loading once their src is restored.
+    const template = document.createElement("template");
+    template.innerHTML = media.html;
+    template.content.querySelectorAll("iframe[src]").forEach((frame) => {
+        frame.dataset.src = frame.getAttribute("src");
+        frame.removeAttribute("src");
+        frame.title ||= media.title;
+    });
+    page.appendChild(template.content);
+
+    return page;
+}
+
 function renderCarousel() {
     track.innerHTML = "";
     track.classList.toggle("is-single", mediaList.length === 1);
@@ -50,6 +77,22 @@ function renderCarousel() {
     mediaList.forEach((media, i) => {
         const item = document.createElement("div");
         item.className = "lightbox-item";
+
+        if (media.format === "page") {
+            item.classList.add("is-page");
+            item.appendChild(buildPageSlide(media));
+            item.addEventListener("click", (e) => {
+                e.stopPropagation();
+
+                if (i !== activeIndex) {
+                    activeIndex = i;
+                    centerActive();
+                    updateActiveMedia();
+                }
+            });
+            track.appendChild(item);
+            return;
+        }
 
         // 👉 NEU: Wrapper für Hintergrund
         const mediaWrapper = document.createElement("div");
@@ -117,6 +160,7 @@ function centerActive() {
             behavior: "smooth",
             inline: "center"
         });
+        lightbox.scrollTo({ top: 0, behavior: "smooth" });
     });
 }
 
@@ -127,6 +171,7 @@ function openLightbox(mediaData) {
     renderCarousel();
 
     lightbox.style.display = "flex";
+    lightbox.scrollTop = 0;
     document.body.classList.add("lightbox-open");
 }
 
