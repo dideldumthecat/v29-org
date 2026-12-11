@@ -195,7 +195,7 @@ function v29_get_page_content_by_id( $page_id ) {
 
 function v29_get_page_content( $slug ) {
     $page = get_page_by_path( $slug );
-    return $page ? v29_get_page_content_by_id( $page->ID ) : '';
+    return $page ? v29_force_link_targets( apply_filters( 'the_content', $page->post_content ) ) : '';
 }
 
 function v29_get_timeline_rows() {
