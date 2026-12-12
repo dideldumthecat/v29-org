@@ -107,6 +107,27 @@ a:hover {
     display: block;
     z-index: 1;
     mix-blend-mode: screen;
+    --hero-ratio: 1920 / 620;
+}
+
+@media (max-width: 800px) {
+    .title-video {
+        --hero-ratio: 972 / 1080;
+    }
+}
+
+@media (max-width: 500px) {
+    .title-video {
+        --hero-ratio: 810 / 1080;
+    }
+}
+
+@supports (width: round(down, 1px, 1px)) {
+    .title-video {
+        width: round(down, 98vw, 1px);
+        height: round(down, min(98vw / (var(--hero-ratio)), 58vh), 1px);
+        flex-shrink: 0;
+    }
 }
 
 .timeline-section {
