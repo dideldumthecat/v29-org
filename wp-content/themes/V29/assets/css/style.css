@@ -337,12 +337,8 @@ body.impressum-open {
     align-items: flex-start;
     overflow: hidden;
     width: 100%;
-    padding: 8vh 20vw;
+    padding: 8vh 50%;
     box-sizing: border-box;
-}
-
-.lightbox-track.is-single {
-    justify-content: center;
 }
 
 .lightbox-item {
@@ -551,6 +547,5 @@ a.cell[href^="http"] {
 
     .lightbox-track {
         gap: 10px;
-        padding: 8vh 10vw;
     }
 }

@@ -72,7 +72,6 @@ function buildPageSlide(media) {
 
 function renderCarousel() {
     track.innerHTML = "";
-    track.classList.toggle("is-single", mediaList.length === 1);
 
     mediaList.forEach((media, i) => {
         const item = document.createElement("div");
@@ -115,6 +114,10 @@ function renderCarousel() {
             el.src = media.src;
         }
 
+        el.addEventListener(media.format === "video" ? "loadedmetadata" : "load", () => {
+            if (i === activeIndex) centerActive("instant");
+        });
+
         // 👉 optional: white-image Klasse aus data übernehmen
         if (media.white === true) {
             el.classList.add("white-image");
@@ -146,18 +149,18 @@ function renderCarousel() {
     });
 
     requestAnimationFrame(() => {
-        centerActive();
+        centerActive("instant");
         updateActiveMedia();
     });
 }
 
-function centerActive() {
+function centerActive(behavior = "smooth") {
     const items = document.querySelectorAll(".lightbox-item");
     const activeItem = items[activeIndex];
 
     requestAnimationFrame(() => {
         activeItem.scrollIntoView({
-            behavior: "smooth",
+            behavior,
             inline: "center"
         });
         lightbox.scrollTo({ top: 0, behavior: "smooth" });
