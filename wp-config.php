@@ -26,6 +26,24 @@ define( 'NONCE_SALT', $_ENV['NONCE_SALT'] );
 
 /* Add any custom values between this line and the "stop editing" line. */
 
+// Under DDEV, derive the site URLs from the incoming request, so shares (ddev share) work without database changes.
+// X-Forwarded-* carries the public host and scheme when a tunnel sits in front; WP-CLI has no request and uses the DDEV URL.
+if ( getenv( 'IS_DDEV_PROJECT' ) === 'true' ) {
+	$request_host = $_SERVER['HTTP_X_FORWARDED_HOST'] ?? $_SERVER['HTTP_HOST'] ?? '';
+
+	if ( $request_host ) {
+		$request_scheme = ( ( $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '' ) === 'https' || ( $_SERVER['HTTPS'] ?? 'off' ) !== 'off' ) ? 'https' : 'http';
+		define( 'WP_HOME', $request_scheme . '://' . $request_host );
+	} else {
+		define( 'WP_HOME', getenv( 'DDEV_PRIMARY_URL' ) );
+	}
+
+	define(
+		'WP_SITEURL',
+		WP_HOME . '/' . ltrim( str_replace( realpath( getenv( 'DDEV_APPROOT' ) . '/' . getenv( 'DDEV_DOCROOT' ) ), '', realpath( __DIR__ ) ), '/' )
+	);
+}
+
 // Configuration from .env file
 // wp-config-ddev.php not needed
 define( 'DB_NAME', $_ENV['DB_NAME'] );
