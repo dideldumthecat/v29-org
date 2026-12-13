@@ -237,7 +237,7 @@ function v29_get_timeline_rows() {
     foreach ( $terms as $i => $term ) {
         $rows[] = [
             'title'    => $term->name,
-            'grid_row' => $i + 3,
+            'grid_row' => $i + 1,
             'items'    => v29_apply_spans( $by_row[ $term->term_id ] ?? [], $last_col ),
         ];
     }

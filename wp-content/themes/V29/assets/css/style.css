@@ -30,9 +30,39 @@
     font-display: swap;
 }
 
+@property --month-width {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 170px;
+}
+
+/* Registered so that getComputedStyle() returns pixels; script.js reads them for its observer margins. */
+@property --band-height {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 0px;
+}
+
+@property --bar-height {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 0px;
+}
+
 :root {
-    --month-width: 170px;
+    --month-width: max(170px, 100vw * 170 / 1920);
     --font-sans: "V29 Sans", Arial, sans-serif;
+    --section-gap: 5rem;
+    --row-height: 9rem;
+    --year-row-height: 1.75rem;
+    --month-row-height: 1.75rem;
+    /* Year row, 1px grid gap, month row. */
+    --band-height: calc(var(--year-row-height) + 1px + var(--month-row-height));
+    --bar-height: var(--year-row-height);
+    --glass-background: rgba(0, 0, 0, 0.2);
+    --glass-backdrop-filter: blur(40px);
+    --separator-line: rgba(255, 255, 255, 0.35);
+    --milestone-bar-width: 10px;
 }
 
 .sr-only {
@@ -47,11 +77,15 @@
     border: 0;
 }
 
+html {
+    font-size: max(16px, 100vw * 16 / 1920);
+}
+
 body {
     margin: 0;
     font-family: var(--font-sans);
     font-synthesis: none;
-    font-size: 16px;
+    font-size: 1rem;
     color: white;
     background: #fff;
 }
@@ -133,18 +167,96 @@ a:hover {
 .timeline-section {
     position: relative;
     width: 100%;
-    height: 100dvh;
+    margin-block-start: var(--section-gap);
+    /* Width of the row title column; script.js replaces it with the measured width of the longest title. */
+    --label-width: var(--month-width);
+    /* Height of the full-width bars: script.js sets --collapsed-count, the current bar is not counted. */
+    --stack-height: calc(var(--collapsed-count, 0) * var(--bar-height));
+}
+
+.timeline-band {
+    position: sticky;
+    top: 0;
+    /* Above the timeline cells, below the today line (2000) and the lightbox (3500). */
+    z-index: 1000;
+}
+
+/* .is-stuck is toggled in script.js (updateStack) while the band is pinned to the top.
+   The glass reaches down over the fully collapsed bars. */
+.timeline-band.is-stuck::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 calc(-1 * var(--stack-height)) 0;
+    z-index: -1;
+    background: var(--glass-background);
+    -webkit-backdrop-filter: var(--glass-backdrop-filter);
+    backdrop-filter: var(--glass-backdrop-filter);
+}
+
+/* Row titles that scrolled out of view, stacked below the band. Hidden bars take no space. */
+.timeline-stack {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    /* The current bar is narrower than the stack; the row content next to it stays clickable. */
+    pointer-events: none;
+}
+
+.timeline-stack__bar {
+    display: flex;
+    align-items: flex-start;
+    width: 100%;
+    height: var(--bar-height);
+    padding: 2px 0 0;
+    border: 0;
+    background: none;
+    color: white;
+    text-align: left;
+    cursor: pointer;
+    pointer-events: auto;
+
+    &[hidden] {
+        display: none;
+    }
+
+    /* The current row is still partly visible: its bar titles that part, on top of the title column glass. */
+    &.is-current {
+        width: var(--label-width);
+    }
+
+    & + & {
+        box-shadow: inset 0 1px 0 var(--separator-line);
+    }
+}
+
+/* Horizontal position is mirrored from .timeline-container in script.js.
+   The clip keeps the corner above the title column empty. */
+.timeline-header {
+    height: var(--band-height);
     overflow: hidden;
+    clip-path: inset(0 0 0 var(--label-width));
+}
+
+.timeline-header-grid {
+    display: grid;
+    grid-template-columns: var(--label-width) repeat(var(--column-count), var(--month-width));
+    grid-template-rows: var(--year-row-height) var(--month-row-height);
+    width: max-content;
+    gap: 1px 0;
 }
 
 .timeline-container {
     position: relative;
     width: 100%;
-    height: 100dvh;
     overflow-x: auto;
     overflow-y: hidden;
     padding-bottom: env(safe-area-inset-bottom);
-    touch-action: pan-y;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
 }
 
 .timeline-bg {
@@ -177,7 +289,7 @@ a:hover {
 .year-compressed {
     position: sticky;
     top: 0;
-    left: var(--month-width);
+    left: var(--label-width);
     text-align: left;
     z-index: 30;
     background: none;
@@ -196,52 +308,96 @@ a:hover {
     display: block;
     position: sticky;
     top: 0;
-    left: var(--month-width);
+    left: var(--label-width);
     z-index: 30;
     background: none;
     padding-right: 20px;
 }
 
-.info-cell {
-    display: flex;
-    flex-direction: column;
+.site-footer {
+    container-type: inline-size;
+    display: grid;
+    /* Two 65ch columns while they fit into max-width, otherwise one. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 65ch), 65ch));
     justify-content: center;
-    align-items: flex-start;
+    align-items: start;
+    gap: 1.5rem 3rem;
     text-align: left;
-    justify-self: stretch;
-    align-self: stretch;
-    width: 80vw;
-    height: 100%;
-    padding: 20px;
-    box-sizing: border-box;
+    max-width: calc(2 * 65ch + 3rem + 2.5rem);
+    margin-inline: auto;
+    padding: 1.25rem;
+    padding-block-start: var(--section-gap);
     line-height: 1.5;
-    z-index: 21;
-    background: white;
-    color: black;
-    mix-blend-mode: luminosity;
-}
+    position: relative;
+    color: white;
 
-.info-cell p {
-    width: 100%;
-    text-align: left;
-}
+    p {
+        margin: 0;
+    }
 
-.info-cell p a {
-    margin-right: 25px;
-}
+    nav {
+        grid-column: 1 / -1;
+        margin-block-start: calc(6rem - 1.5rem);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 1rem 1.5625rem;
 
-.info-cell .instagram-link {
-    display: inline-block;
-    padding-bottom: 4px;
-}
+        ul {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem 1.5625rem;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
 
-.info-cell .instagram-link:hover {
-    border-bottom-color: transparent;
-}
+        .site-footer__legal {
+            margin-inline-start: auto;
+        }
 
-.info-cell .instagram-link svg {
-    display: inline;
-    vertical-align: super;
+        /* Same condition as the single-column fallback of the grid above. The 1px tolerance absorbs the
+           1/64px snapping of the container width, which at max-width lands just below the threshold. */
+        @container (width < calc(2 * 65ch + 3rem - 1px)) {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0;
+
+            ul {
+                flex-direction: column;
+                gap: 0;
+            }
+
+            .site-footer__social {
+                align-items: flex-start;
+            }
+
+            .site-footer__legal {
+                align-items: flex-end;
+                margin-block-start: 1rem;
+            }
+
+            a {
+                display: inline-block;
+                min-block-size: 2.75rem;
+                padding-block: calc((2.75rem - 1lh) / 2);
+            }
+        }
+    }
+
+    .instagram-link {
+        display: inline-block;
+        padding-bottom: 4px;
+
+        &:hover {
+            border-bottom-color: transparent;
+        }
+
+        svg {
+            display: inline;
+            vertical-align: super;
+        }
+    }
 }
 
 .header {
@@ -263,11 +419,11 @@ a:hover {
 
 .timeline {
     display: grid;
-    /* Data columns are written inline by Twig (views/index.twig) from the dynamic column count. */
-    grid-template-columns: var(--month-width);
+    /* The column and row counts are set on .timeline-section by Twig (views/index.twig). */
+    grid-template-columns: max-content repeat(var(--column-count), var(--month-width));
+    grid-template-rows: repeat(var(--row-count), var(--row-height));
 
     width: max-content;
-    height: 100vh;
     gap: 1px 0;
 }
 
@@ -281,11 +437,45 @@ a:hover {
     left: 0;
     z-index: 20;
     color: white;
-    background: black;
-    mix-blend-mode: luminosity;
-    opacity: 0.5;
     align-items: flex-start !important;
     padding-top: 2px;
+    padding-right: 1.5rem;
+
+    /* Draws the 1px grid gap below the title. */
+    &::after {
+        content: "";
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: var(--separator-line);
+    }
+}
+
+/* Covers the rows area and clips the sticky glass strip to it: the strip fills the title column from the
+   bottom of the band and stack to the viewport bottom, but only where rows exist. overflow: clip, unlike clip-path, does not
+   cut the strip off from the page behind it, which backdrop-filter needs. */
+.timeline-title-glass {
+    position: absolute;
+    inset: var(--band-height) 0 env(safe-area-inset-bottom) 0;
+    z-index: 10;
+    pointer-events: none;
+    overflow: clip;
+
+    &::before {
+        content: "";
+        position: sticky;
+        top: calc(var(--band-height) + var(--stack-height));
+        display: block;
+        width: var(--label-width);
+        height: calc(100vh - var(--band-height) - var(--stack-height));
+        /* Cancels the strip's height for the sticky constraint, so it never gets pushed up at the end. */
+        margin-bottom: calc(-1 * (100vh - var(--band-height) - var(--stack-height)));
+        background: var(--glass-background);
+        -webkit-backdrop-filter: var(--glass-backdrop-filter);
+        backdrop-filter: var(--glass-backdrop-filter);
+    }
 }
 
 .cell {
@@ -316,6 +506,11 @@ a:hover {
     color: black;
 }
 
+/* The stack bar takes over the title of the current row. */
+.row-title.is-current {
+    color: transparent;
+}
+
 .period {
     color: black;
     background: white;
@@ -328,7 +523,7 @@ a:hover {
     display: none;
     position: fixed;
     inset: 0;
-    /* Above the timeline controls (3000), below the impressum overlay (4015). */
+    /* Above the timeline band (1000), below the impressum overlay (4015). */
     z-index: 3500;
     justify-content: center;
     align-items: flex-start;
@@ -347,7 +542,9 @@ body.impressum-open {
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .lightbox {
+    .lightbox,
+    .timeline-title-glass::before,
+    .timeline-band.is-stuck::before {
         background: rgba(0, 0, 0, 0.55);
     }
 }
@@ -449,7 +646,7 @@ body.impressum-open {
     top: 0;
     bottom: 0;
     left: 0;
-    width: 10px;
+    width: var(--milestone-bar-width);
     background: white;
     pointer-events: none;
 }
@@ -500,26 +697,39 @@ a.cell[href^="http"] {
 }
 
 .timeline-controls {
-    position: fixed;
-    bottom: 20px;
-    right: 20px;
-    z-index: 3000;
+    --controls-inset: 2px;
+    position: absolute;
+    top: var(--controls-inset);
+    right: var(--milestone-bar-width);
+    /* Above the year labels (30) in the header. */
+    z-index: 40;
     display: flex;
     gap: 1px;
 }
 
 .timeline-controls button {
-    padding: 0 12px;
+    block-size: calc(var(--year-row-height) - 2 * var(--controls-inset));
+    padding: 0 calc(0.75rem - var(--controls-inset));
     cursor: pointer;
     border-radius: 0;
     border: 0 solid #000;
     background: white;
     color: black;
     text-decoration: none;
-}
 
-.timeline-controls button:hover {
-    background: #eee;
+    &:hover:not(:disabled) {
+        background: #eee;
+    }
+
+    &:disabled {
+        opacity: 0.4;
+        cursor: default;
+    }
+
+    @media (pointer: coarse) {
+        min-block-size: 2.75rem;
+        min-inline-size: 2.75rem;
+    }
 }
 
 .impressum-overlay {
@@ -562,10 +772,6 @@ a.cell[href^="http"] {
 }
 
 @media (max-width: 800px) {
-    .info-cell {
-        width: 100vw;
-    }
-
     .lightbox-track {
         gap: 10px;
     }

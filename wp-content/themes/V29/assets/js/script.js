@@ -3,15 +3,14 @@
 // ------------------------------
 const timelineSection = document.querySelector(".timeline-section");
 const timelineContainer = document.querySelector(".timeline-container");
+const timelineBand = document.querySelector(".timeline-band");
+const timelineHeader = document.querySelector(".timeline-header");
 const todayLine = document.querySelector(".today-line");
 
 const startButton = document.getElementById("timeline-start");
 const todayButton = document.getElementById("timeline-today");
-const endButton = document.getElementById("timeline-end");
-const zoomButton = document.getElementById("timeline-zoom");
-
-const zoomLevels = [170, 120, 80, 220];
-let zoomIndex = 0;
+const previousMonthButton = document.getElementById("timeline-previous");
+const nextMonthButton = document.getElementById("timeline-next");
 
 // Lightbox
 const lightbox = document.getElementById("lightbox");
@@ -203,7 +202,7 @@ function getMonthWidth() {
 
 function getLabelWidth() {
     const labelEl = document.querySelector(".row-title");
-    return labelEl ? labelEl.offsetWidth : 170;
+    return labelEl ? labelEl.getBoundingClientRect().width : 170;
 }
 
 function getTodayPosition() {
@@ -228,66 +227,6 @@ function scrollTimelineTo(positionX, positionY = timelineSection.offsetTop) {
 }
 
 // ------------------------------
-// Timeline horizontal über vertikales Scrollen steuern
-// ------------------------------
-timelineContainer.addEventListener(
-    "wheel",
-    (e) => {
-        const sectionTop = timelineSection.offsetTop;
-        const sectionHeight = timelineSection.offsetHeight;
-        const scrollY = window.scrollY;
-        const maxScrollLeft = timelineContainer.scrollWidth - timelineContainer.clientWidth;
-
-        if (scrollY >= sectionTop && scrollY < sectionTop + sectionHeight) {
-            timelineContainer.scrollLeft += e.deltaY;
-
-            if (
-                (e.deltaY > 0 && timelineContainer.scrollLeft < maxScrollLeft) ||
-                (e.deltaY < 0 && timelineContainer.scrollLeft > 0)
-            ) {
-                e.preventDefault();
-            }
-        }
-    },
-    { passive: false }
-);
-
-// ------------------------------
-// Mobile Touch Handling
-// ------------------------------
-let startX = 0;
-let startY = 0;
-let scrollLeftStart = 0;
-
-timelineContainer.addEventListener("touchstart", (e) => {
-    startX = e.touches[0].pageX;
-    startY = e.touches[0].pageY;
-    scrollLeftStart = timelineContainer.scrollLeft;
-});
-
-timelineContainer.addEventListener("touchmove", (e) => {
-    const x = e.touches[0].pageX;
-    const y = e.touches[0].pageY;
-
-    const diffX = x - startX;
-    const diffY = y - startY;
-
-    const maxScrollLeft = timelineContainer.scrollWidth - timelineContainer.clientWidth;
-
-    // Nur bei KLAR horizontaler Bewegung
-    if (Math.abs(diffX) > Math.abs(diffY) * 1.5) {
-        let newScroll = scrollLeftStart - diffX;
-
-        if (newScroll < 0) newScroll = 0;
-        if (newScroll > maxScrollLeft) newScroll = maxScrollLeft;
-
-        timelineContainer.scrollLeft = newScroll;
-
-        e.preventDefault(); // nur hier!
-    }
-});
-
-// ------------------------------
 // Today-Line aktualisieren
 // ------------------------------
 function updateTodayLine() {
@@ -298,19 +237,100 @@ function updateTodayLine() {
 timelineContainer.addEventListener("scroll", updateTodayLine);
 
 // ------------------------------
-// Zoom-Button
+// Breite der Titelspalte: längster Zeilentitel
 // ------------------------------
-zoomButton.addEventListener("click", () => {
-    const todayBefore = getTodayPosition();
-    const offset = todayBefore - timelineContainer.scrollLeft;
-
-    zoomIndex = (zoomIndex + 1) % zoomLevels.length;
-    document.documentElement.style.setProperty("--month-width", zoomLevels[zoomIndex] + "px");
-
-    const todayAfter = getTodayPosition();
-    timelineContainer.scrollLeft = todayAfter - offset;
-
+// .timeline bemisst die Spalte per max-content; die Kopfzeile ist ein eigenes Grid und übernimmt das Maß über --label-width.
+new ResizeObserver(() => {
+    timelineSection.style.setProperty("--label-width", getLabelWidth() + "px");
     updateTodayLine();
+}).observe(document.querySelector(".row-title"));
+
+// ------------------------------
+// Kopfzeilen mit der Timeline mitführen
+// ------------------------------
+function updateTimelineHeader() {
+    timelineHeader.scrollLeft = timelineContainer.scrollLeft;
+}
+
+timelineContainer.addEventListener("scroll", updateTimelineHeader);
+window.addEventListener("resize", updateTimelineHeader);
+
+// ------------------------------
+// Gestapelte Zeilentitel unter der Kopfzeile
+// ------------------------------
+// Eine Zeile ist gestapelt, sobald ihre Oberkante die Grenze Bandhöhe + Index × Balkenhöhe passiert hat.
+// Bei jedem Scroll (höchstens einmal pro Frame) werden alle Zeilen neu bewertet.
+// Das Band haftet (Milchglas, .is-stuck), sobald die Oberkante der Timeline-Section über dem Viewport liegt.
+// Hat die Unterkante des Zeilencontainers die Unterkante des vollen Stapels erreicht, wird der Stapel ausgeblendet.
+const rowTitles = [...document.querySelectorAll(".row-title")];
+const stackBars = [...document.querySelectorAll(".timeline-stack__bar")];
+const timelineStack = document.querySelector(".timeline-stack");
+
+let bandHeight = 0;
+let barHeight = 0;
+let stackUpdateQueued = false;
+
+function readStackGeometry() {
+    const style = getComputedStyle(timelineSection);
+
+    bandHeight = parseFloat(style.getPropertyValue("--band-height"));
+    barHeight = parseFloat(style.getPropertyValue("--bar-height"));
+}
+
+function getStackBoundary(index) {
+    return bandHeight + index * barHeight;
+}
+
+function updateStack() {
+    const rects = rowTitles.map((title) => title.getBoundingClientRect());
+    const timelineStuck = timelineSection.getBoundingClientRect().top < 0;
+    const timelineEnded = timelineContainer.getBoundingClientRect().bottom < getStackBoundary(rowTitles.length);
+    const stacked = rects.map((rect, index) => rect.top < getStackBoundary(index));
+    const stackedCount = stacked.filter(Boolean).length;
+
+    // Rows stack in order, so the lowest stacked row (index stackedCount - 1) is the current one while more than 1px
+    // of it is visible below its slot. Its bar then only titles that rest; CSS derives the glass height from
+    // --collapsed-count, the number of full-width bars.
+    const lowestIndex = stackedCount - 1;
+    const currentIndex = lowestIndex >= 0 && rects[lowestIndex].bottom - getStackBoundary(lowestIndex + 1) > 1 ? lowestIndex : -1;
+
+    stackBars.forEach((bar, index) => {
+        bar.hidden = !stacked[index];
+        bar.classList.toggle("is-current", index === currentIndex);
+    });
+    rowTitles.forEach((title, index) => title.classList.toggle("is-current", index === currentIndex));
+
+    timelineBand.classList.toggle("is-stuck", timelineStuck);
+    timelineStack.hidden = timelineEnded;
+    timelineSection.style.setProperty("--collapsed-count", timelineEnded ? 0 : stackedCount - (currentIndex >= 0 ? 1 : 0));
+}
+
+function requestStackUpdate() {
+    if (stackUpdateQueued) return;
+
+    stackUpdateQueued = true;
+    requestAnimationFrame(() => {
+        stackUpdateQueued = false;
+        updateStack();
+    });
+}
+
+function refreshStack() {
+    readStackGeometry();
+    updateStack();
+}
+
+window.addEventListener("scroll", requestStackUpdate, { passive: true });
+window.addEventListener("resize", refreshStack);
+window.addEventListener("load", refreshStack);
+refreshStack();
+
+stackBars.forEach((bar, index) => {
+    bar.addEventListener("click", () => {
+        const top = window.scrollY + rowTitles[index].getBoundingClientRect().top - getStackBoundary(index);
+
+        window.scrollTo({ top: Math.floor(top), behavior: "smooth" });
+    });
 });
 
 // ------------------------------
@@ -350,26 +370,49 @@ document.fonts.ready.then(() => {
 });
 
 // ------------------------------
-// Buttons: Start, Heute, Info
+// Buttons: Start, Heute
 // ------------------------------
 startButton.addEventListener("click", () => scrollTimelineTo(0));
 
 todayButton.addEventListener("click", () => scrollTimelineTo(getTodayPosition() - timelineContainer.clientWidth / 2));
 
-endButton.addEventListener("click", () => {
-    let position = getLabelWidth();
-    for (const year in monthsPerYear) {
-        position += monthsPerYear[year] * getMonthWidth();
-    }
-    scrollTimelineTo(position);
-});
+// ------------------------------
+// Buttons: Monat zurück / vor
+// ------------------------------
+// Die Monatsspalten sind gleich breit; bei scrollLeft = n * Monatsbreite liegt die Spalte n genau an der Titelspalte an, unabhängig von deren Breite.
+// Schnelle Folgeklicks gehen vom noch laufenden Ziel aus, nicht von der Zwischenposition der Animation.
+let monthScrollTarget = null;
+let monthScrollTimer;
+
+function scrollTimelineByMonth(direction) {
+    const monthWidth = getMonthWidth();
+    const position = (monthScrollTarget ?? timelineContainer.scrollLeft) / monthWidth;
+    const month = direction > 0 ? Math.floor(position + 0.01) + 1 : Math.ceil(position - 0.01) - 1;
+
+    monthScrollTarget = month * monthWidth;
+    clearTimeout(monthScrollTimer);
+    monthScrollTimer = setTimeout(() => (monthScrollTarget = null), 700);
+    timelineContainer.scrollTo({ left: monthScrollTarget, behavior: "smooth" });
+}
+
+function updateMonthButtons() {
+    const maxScrollLeft = timelineContainer.scrollWidth - timelineContainer.clientWidth;
+    previousMonthButton.disabled = timelineContainer.scrollLeft <= 1;
+    nextMonthButton.disabled = timelineContainer.scrollLeft >= maxScrollLeft - 1;
+}
+
+previousMonthButton.addEventListener("click", () => scrollTimelineByMonth(-1));
+nextMonthButton.addEventListener("click", () => scrollTimelineByMonth(1));
+timelineContainer.addEventListener("scroll", updateMonthButtons);
+window.addEventListener("resize", updateMonthButtons);
 
 // ------------------------------
-// Standardbreite beim Laden
+// Today-Line beim Laden
 // ------------------------------
 document.addEventListener("DOMContentLoaded", () => {
-    document.documentElement.style.setProperty("--month-width", "170px");
     updateTodayLine();
+    updateTimelineHeader();
+    updateMonthButtons();
 });
 
 // ------------------------------
