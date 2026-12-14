@@ -23,6 +23,12 @@ let activeIndex = 0;
 // Monatsdefinition pro Jahr (aus PHP, siehe window.V29Timeline)
 const monthsPerYear = (window.V29Timeline && window.V29Timeline.monthsPerYear) || {};
 
+const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function getSmoothBehavior() {
+    return reducedMotionQuery.matches ? "auto" : "smooth";
+}
+
 // ------------------------------
 // Lightbox-Funktionen
 // ------------------------------
@@ -154,7 +160,7 @@ function renderCarousel() {
     });
 }
 
-function centerActive(behavior = "smooth") {
+function centerActive(behavior = getSmoothBehavior()) {
     const items = document.querySelectorAll(".lightbox-item");
     const activeItem = items[activeIndex];
 
@@ -163,7 +169,7 @@ function centerActive(behavior = "smooth") {
             behavior,
             inline: "center"
         });
-        lightbox.scrollTo({ top: 0, behavior: "smooth" });
+        lightbox.scrollTo({ top: 0, behavior: getSmoothBehavior() });
     });
 }
 
@@ -221,8 +227,8 @@ function getTodayPosition() {
 }
 
 function scrollTimelineTo(positionX, positionY = timelineSection.offsetTop) {
-    timelineContainer.scrollTo({ left: positionX, behavior: "smooth" });
-    window.scrollTo({ top: positionY, behavior: "smooth" });
+    timelineContainer.scrollTo({ left: positionX, behavior: getSmoothBehavior() });
+    window.scrollTo({ top: positionY, behavior: getSmoothBehavior() });
     updateTodayLine();
 }
 
@@ -322,7 +328,7 @@ function scrollTimelineByMonth(direction) {
     monthScrollTarget = month * monthWidth;
     clearTimeout(monthScrollTimer);
     monthScrollTimer = setTimeout(() => (monthScrollTarget = null), 700);
-    timelineContainer.scrollTo({ left: monthScrollTarget, behavior: "smooth" });
+    timelineContainer.scrollTo({ left: monthScrollTarget, behavior: getSmoothBehavior() });
 }
 
 function updateMonthButtons() {
