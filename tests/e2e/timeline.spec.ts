@@ -1807,3 +1807,59 @@ for (const [name, viewport] of [
         });
     });
 }
+
+// Periode und Meilenstein-Balken: Die Periode endet 1 px vor ihrer Spalte, so wie die Zeilen 1 px Abstand haben.
+for (const [name, viewport] of [
+    ["Desktop 1440 × 900", { width: 1440, height: 900 }],
+    ["Hochformat 390 × 844", { width: 390, height: 844 }],
+    ["Querformat 844 × 390", { width: 844, height: 390 }]
+] as const) {
+    test.describe(`Perioden (${name})`, () => {
+        test.use({ viewport });
+
+        test("Periode vor einem Meilenstein: 1 px Lücke zwischen Box und Balken, Raster unverändert", async ({ page }) => {
+            await openTimeline(page);
+
+            const pairs = await page.evaluate(() => {
+                const cells = [...document.querySelectorAll<HTMLElement>(".cell.period, .cell.milestone")];
+                const barWidth = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--milestone-bar-width"));
+
+                return cells
+                    .filter((cell) => cell.classList.contains("period"))
+                    .flatMap((period) => {
+                        const periodRect = period.getBoundingClientRect();
+                        const milestone = cells.find(
+                            (cell) =>
+                                cell.classList.contains("milestone") &&
+                                cell.style.gridRow === period.style.gridRow &&
+                                Math.abs(cell.getBoundingClientRect().left - periodRect.right) <= 1.5
+                        );
+
+                        if (!milestone) return [];
+
+                        const bar = getComputedStyle(milestone, "::before");
+                        const milestoneRect = milestone.getBoundingClientRect();
+
+                        return [{ gap: milestoneRect.left - periodRect.right, barLeft: milestoneRect.left + parseFloat(bar.left), barWidth: parseFloat(bar.width), expectedBarWidth: barWidth, periodMargin: getComputedStyle(period).marginInlineEnd }];
+                    });
+            });
+
+            expect(pairs.length, "Periode direkt vor einem Meilenstein vorhanden").toBeGreaterThan(0);
+
+            for (const pair of pairs) {
+                expectNear(pair.gap, 1, 0.1, "Lücke zwischen Periode und Balken");
+                expect(pair.periodMargin).toBe("1px");
+                expect(pair.barWidth, "Balkenbreite unverändert").toBe(pair.expectedBarWidth);
+            }
+        });
+
+        test("Jede Periode endet 1 px vor ihrer Rasterfläche, auch zwischen zwei Perioden", async ({ page }) => {
+            await openTimeline(page);
+
+            const margins = await page.locator(".cell.period").evaluateAll((periods) => periods.map((period) => getComputedStyle(period).marginInlineEnd));
+
+            expect(margins.length).toBeGreaterThan(0);
+            expect(new Set(margins)).toEqual(new Set(["1px"]));
+        });
+    });
+}

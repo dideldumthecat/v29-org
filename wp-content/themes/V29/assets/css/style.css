@@ -528,6 +528,8 @@ a:hover {
     mix-blend-mode: luminosity;
     opacity: 1;
     padding: 10px;
+    /* Ends 1px early, like the 1px gap between rows, so a milestone bar or the next period does not merge with the box. */
+    margin-inline-end: 1px;
 }
 
 .lightbox {
