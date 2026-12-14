@@ -66,6 +66,8 @@
 
 html {
     font-size: max(16px, 100vw * 16 / 1920);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
 }
 
 body {

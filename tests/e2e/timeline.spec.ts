@@ -618,3 +618,31 @@ for (const [name, viewport] of [
         });
     });
 }
+
+test.describe("Schriftgröße der Timeline-Texte (390 × 844)", () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    // Headless WebKit bläht keinen Text auf wie iOS Safari. Der Test fängt Schriftgrößen aus dem Editor ab und prüft, dass
+    // die Aufblähung per text-size-adjust abgeschaltet ist, soweit der Browser den Wert meldet.
+    test("Alle Milestone- und Perioden-Texte haben dieselbe Schriftgröße, Textaufblähung ist aus", async ({ page, browserName }) => {
+        await openTimeline(page);
+
+        const result = await page.evaluate(() => {
+            const elements = document.querySelectorAll(".cell.milestone, .cell.period, .cell.milestone p, .cell.period p, .cell-text, .cell-text p");
+            const sizes = new Set([...elements].map((element) => getComputedStyle(element).fontSize));
+            const rootStyle = getComputedStyle(document.documentElement);
+
+            return {
+                count: elements.length,
+                sizes: [...sizes],
+                textSizeAdjust: rootStyle.getPropertyValue("-webkit-text-size-adjust") || rootStyle.getPropertyValue("text-size-adjust")
+            };
+        });
+
+        expect(result.count, "Texte gefunden").toBeGreaterThan(0);
+        expect(result.sizes, "eine einzige Schriftgröße").toHaveLength(1);
+
+        // Nur Chromium meldet den gesetzten Wert; Firefox (Desktop) liefert immer "auto", das Playwright-WebKit kennt die Eigenschaft nicht.
+        if (browserName === "chromium") expect(result.textSizeAdjust).toBe("100%");
+    });
+});
