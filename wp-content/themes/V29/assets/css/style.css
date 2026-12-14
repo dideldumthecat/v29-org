@@ -46,7 +46,7 @@
     /* Year row, 1px grid gap, month row. */
     --band-height: calc(var(--year-row-height) + 1px + var(--month-row-height));
     --glass-background: rgba(0, 0, 0, 0.2);
-    --glass-backdrop-filter: blur(40px);
+    --glass-backdrop-filter: blur(16px);
     --separator-line: rgba(255, 255, 255, 0.35);
     --milestone-bar-width: 10px;
 }
@@ -167,11 +167,13 @@ a:hover {
 
 /* .is-stuck is toggled in script.js while the band is pinned to the top. */
 .timeline-band.is-stuck::before {
+    /* The separator line only runs across the title column. */
+    --band-separator: linear-gradient(var(--separator-line), var(--separator-line)) left bottom / var(--label-width) 1px no-repeat;
     content: "";
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: var(--glass-background);
+    background: var(--band-separator), var(--glass-background);
     -webkit-backdrop-filter: var(--glass-backdrop-filter);
     backdrop-filter: var(--glass-backdrop-filter);
 }
@@ -503,9 +505,12 @@ body.impressum-open {
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .lightbox,
-    .row-title__glass::before,
-    .timeline-band.is-stuck::before {
+    .row-title__glass::before {
         background: rgba(0, 0, 0, 0.55);
+    }
+
+    .timeline-band.is-stuck::before {
+        background: var(--band-separator), rgba(0, 0, 0, 0.55);
     }
 }
 
