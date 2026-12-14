@@ -33,14 +33,6 @@ function expectNear(actual: number, expected: number, tolerance: number, label: 
     expect(Math.abs(actual - expected), `${label}: ${actual} statt ${expected} (±${tolerance})`).toBeLessThanOrEqual(tolerance);
 }
 
-function waitForFrames(page: Page, count = 2) {
-    return page.evaluate(async (count) => {
-        for (let frame = 0; frame < count; frame++) {
-            await new Promise((resolve) => requestAnimationFrame(resolve));
-        }
-    }, count);
-}
-
 const scrollPositionOf = (page: Page) =>
     page.evaluate(() =>
         [window.scrollY, document.querySelector(".timeline-container")!.scrollLeft, document.getElementById("lightbox")!.scrollTop, document.getElementById("lightbox-track")!.scrollLeft]
@@ -81,18 +73,16 @@ async function scrollContainerTo(page: Page, left: number) {
 async function openTimeline(page: Page) {
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
-    // script.js springt nach dem load-Event über zwei Frames zur Heute-Linie.
-    await waitForFrames(page, 3);
+    // script.js springt nach dem load-Event zur Heute-Linie.
+    await expect.poll(() => scrollLeftOf(page), { message: "Sprung zur Heute-Linie" }).toBeGreaterThan(0);
+    await waitForScrollSettled(page);
 }
 
 // Scrollt so, dass die Oberkante von .timeline-section `offset` Pixel über der Viewport-Oberkante liegt.
 async function scrollToSectionOffset(page: Page, offset: number) {
-    await page.evaluate((offset) => {
-        const sectionTop = document.querySelector(".timeline-section")!.getBoundingClientRect().top + window.scrollY;
+    const sectionTop = await page.evaluate(() => document.querySelector(".timeline-section")!.getBoundingClientRect().top + window.scrollY);
 
-        window.scrollTo({ top: sectionTop + offset, behavior: "instant" });
-    }, offset);
-    await waitForFrames(page);
+    await scrollPageTo(page, sectionTop + offset);
 }
 
 // Abstand der Oberkante des Zeilentitels zur Oberkante der Section – unabhängig von der Scrollposition.
@@ -182,8 +172,7 @@ test.describe("Desktop-Timeline", () => {
         await expect(band(page)).toHaveClass(/is-stuck/);
         expectNear((await rectOf(band(page))).top, 0, 1, "Band-Oberkante");
 
-        await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-        await waitForFrames(page);
+        await scrollPageTo(page, 0);
         await expect(band(page)).not.toHaveClass(/is-stuck/);
     });
 
@@ -196,14 +185,17 @@ test.describe("Desktop-Timeline", () => {
         const rowHeight = await lengthOf(section(page), "var(--row-height)");
 
         await scrollTitleTo(page, rowIndex, bandHeight - 40);
-        expectNear((await rectOf(label)).top, bandHeight, 1, "Label-Oberkante bei angeschnittener Zeile");
+        await expect(async () => {
+            expectNear((await rectOf(label)).top, bandHeight, 1, "Label-Oberkante bei angeschnittener Zeile");
+        }).toPass();
 
         await scrollTitleTo(page, rowIndex, bandHeight - 20 - rowHeight);
+        await expect(async () => {
+            const bandRect = await rectOf(band(page));
+            const labelRect = await rectOf(label);
 
-        const bandRect = await rectOf(band(page));
-        const labelRect = await rectOf(label);
-
-        expect(labelRect.bottom, "Label-Unterkante liegt über der Bandunterkante").toBeLessThanOrEqual(bandRect.bottom + 1);
+            expect(labelRect.bottom, "Label-Unterkante liegt über der Bandunterkante").toBeLessThanOrEqual(bandRect.bottom + 1);
+        }).toPass();
     });
 
     test("Titel-Glas: Streifen setzt an der Bandunterkante an", async ({ page }) => {
@@ -252,31 +244,36 @@ test.describe("Desktop-Timeline", () => {
         // Halber Überstand der Section über den Viewport: Section-Unterkante noch unterhalb, Band bereits geklebt.
         await scrollToSectionOffset(page, (sectionHeight - viewportHeight) / 2);
 
-        const midSectionRect = await rectOf(section(page));
-        const midControlsRect = await rectOf(controls(page));
+        await expect(async () => {
+            const midSectionRect = await rectOf(section(page));
+            const midControlsRect = await rectOf(controls(page));
 
-        expect(midSectionRect.bottom, "Section-Unterkante unterhalb des Viewports").toBeGreaterThan(viewportHeight);
-        expectNear(midControlsRect.bottom, viewportHeight - margin, 2, "Controls-Unterkante mitten in der Timeline");
+            expect(midSectionRect.bottom, "Section-Unterkante unterhalb des Viewports").toBeGreaterThan(viewportHeight);
+            expectNear(midControlsRect.bottom, viewportHeight - margin, 2, "Controls-Unterkante mitten in der Timeline");
+        }).toPass();
 
         await scrollToSectionOffset(page, sectionHeight - viewportHeight + 200);
 
-        const sectionRect = await rectOf(section(page));
-        const containerRect = await rectOf(container(page));
-        const controlsRect = await rectOf(controls(page));
+        await expect(async () => {
+            const sectionRect = await rectOf(section(page));
+            const containerRect = await rectOf(container(page));
+            const controlsRect = await rectOf(controls(page));
 
-        expect(sectionRect.bottom, "Section-Unterkante im Viewport").toBeLessThan(viewportHeight);
-        expect(controlsRect.top).toBeGreaterThanOrEqual(sectionRect.top);
-        expectNear(controlsRect.bottom, sectionRect.bottom, 2, "Controls-Unterkante an Section-Unterkante");
-        expectNear(controlsRect.top, containerRect.bottom + margin, 2, "Controls unter der Timeline");
-        expect(controlsRect.bottom, "nicht mehr am Viewport-Rand").toBeLessThan(viewportHeight - margin - 50);
+            expect(sectionRect.bottom, "Section-Unterkante im Viewport").toBeLessThan(viewportHeight);
+            expect(controlsRect.top).toBeGreaterThanOrEqual(sectionRect.top);
+            expectNear(controlsRect.bottom, sectionRect.bottom, 2, "Controls-Unterkante an Section-Unterkante");
+            expectNear(controlsRect.top, containerRect.bottom + margin, 2, "Controls unter der Timeline");
+            expect(controlsRect.bottom, "nicht mehr am Viewport-Rand").toBeLessThan(viewportHeight - margin - 50);
+        }).toPass();
 
-        await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
-        await waitForFrames(page);
+        await scrollPageTo(page, await page.evaluate(() => document.documentElement.scrollHeight));
 
-        const footerRect = await rectOf(page.locator(".site-footer"));
-        const controlsAtEnd = await rectOf(controls(page));
+        await expect(async () => {
+            const footerRect = await rectOf(page.locator(".site-footer"));
+            const controlsAtEnd = await rectOf(controls(page));
 
-        expect(controlsAtEnd.bottom, "Controls liegen über dem Footer").toBeLessThanOrEqual(footerRect.top + 1);
+            expect(controlsAtEnd.bottom, "Controls liegen über dem Footer").toBeLessThanOrEqual(footerRect.top + 1);
+        }).toPass();
     });
 
     test("Navigation: Start, Heute, Monat zurück und vor", async ({ page }) => {
@@ -374,10 +371,8 @@ test.describe("Desktop-Timeline", () => {
             await scrollToSectionOffset(page, offset);
         }
 
-        await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
-        await waitForFrames(page);
-        await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-        await waitForFrames(page);
+        await scrollPageTo(page, await page.evaluate(() => document.documentElement.scrollHeight));
+        await scrollPageTo(page, 0);
 
         expect(errors).toEqual([]);
     });
@@ -575,6 +570,51 @@ for (const [name, viewport] of [
 
             await cell.click({ position: { x: 20, y: 8 } });
             await expect(page.locator("#lightbox")).toBeVisible();
+        });
+
+        test("Zeile rastet mit ihrer Titelleiste unter dem Band ein", async ({ page }) => {
+            await openTimeline(page);
+
+            const bandHeight = await lengthOf(section(page), "var(--band-height)");
+            // Proximity: ein Stück oberhalb der Zeile loslassen, innerhalb eines Drittels des Viewports.
+            const nearby = viewport.height / 8;
+
+            for (const rowIndex of [0, 2, 4]) {
+                await scrollPageTo(page, (await rowSnapTop(page, rowIndex)) + nearby);
+
+                await expect(async () => {
+                    expectNear((await rectOf(page.locator(".row-title").nth(rowIndex))).top, bandHeight, 1, `Titelleiste ${rowIndex} unter dem Band`);
+                    await expect(band(page)).toHaveClass(/is-stuck/);
+                }).toPass();
+            }
+        });
+
+        test("Hero und Footer scrollen frei", async ({ page }) => {
+            await openTimeline(page);
+
+            const heroPosition = Math.min(40, (await rowSnapTop(page, 0)) / 4);
+
+            await scrollPageTo(page, heroPosition);
+            expect(await page.evaluate(() => window.scrollY), "Hero: keine Anziehung der ersten Zeile").toBe(heroPosition);
+
+            const maximum = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+
+            await scrollPageTo(page, maximum);
+            expectNear(await page.evaluate(() => window.scrollY), maximum, 1, "Footer: Seitenende erreichbar");
+        });
+
+        test("Start und Heute landen auf der ersten Zeile, ohne dass das Einrasten dagegen arbeitet", async ({ page }) => {
+            await openTimeline(page);
+
+            const firstRowTop = await rowSnapTop(page, 0);
+
+            for (const button of ["#timeline-start", "#timeline-today"]) {
+                await scrollPageTo(page, (await rowSnapTop(page, 4)) + viewport.height / 8);
+                await page.locator(button).evaluate((element) => (element as HTMLButtonElement).click());
+                await waitForScrollSettled(page);
+
+                expectNear(await page.evaluate(() => window.scrollY), firstRowTop, 1, `scrollY nach ${button}`);
+            }
         });
     });
 }

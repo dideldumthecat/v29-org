@@ -774,6 +774,15 @@ a.cell[href^="http"] {
         line-height: var(--title-bar-height);
         pointer-events: auto;
     }
+
+    html {
+        scroll-snap-type: y proximity;
+        scroll-padding-top: var(--band-height);
+    }
+
+    .row-title {
+        scroll-snap-align: start;
+    }
 }
 
 .impressum-overlay {
