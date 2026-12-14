@@ -58,7 +58,7 @@ npx playwright install
 npm run test:e2e
 ```
 
-A single browser: `npm run test:e2e -- --project=webkit`. The tests are in `tests/e2e/`.
+`npm run test:e2e` runs all three browsers with two workers. For quick runs during development, `npm run test:e2e:quick` runs Chromium only. Another single browser: `npm run test:e2e -- --project=webkit`. The tests are in `tests/e2e/`.
 
 ## Sync from live
 
