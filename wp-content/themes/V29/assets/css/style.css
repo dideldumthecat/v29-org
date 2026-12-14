@@ -696,14 +696,31 @@ a.cell[href^="http"] {
         background: #eee;
     }
 
+    &:active:not(:disabled) {
+        background: #ddd;
+    }
+
     &:disabled {
-        opacity: 0.4;
+        background: rgba(255, 255, 255, 0.75);
+        color: rgba(0, 0, 0, 0.35);
         cursor: default;
+    }
+
+    &:focus-visible {
+        outline: 2px solid #000;
+        outline-offset: -4px;
     }
 
     @media (pointer: coarse) {
         min-block-size: 2.75rem;
         min-inline-size: 2.75rem;
+    }
+
+    @media (max-width: 800px), (orientation: landscape) and (max-height: 500px) {
+        &#timeline-previous,
+        &#timeline-next {
+            font-size: 26px;
+        }
     }
 }
 

@@ -331,16 +331,16 @@ function scrollTimelineByMonth(direction) {
     timelineContainer.scrollTo({ left: monthScrollTarget, behavior: getSmoothBehavior() });
 }
 
-function updateMonthButtons() {
+function updateControlButtons() {
     const maxScrollLeft = timelineContainer.scrollWidth - timelineContainer.clientWidth;
-    previousMonthButton.disabled = timelineContainer.scrollLeft <= 1;
+    startButton.disabled = previousMonthButton.disabled = timelineContainer.scrollLeft <= 1;
     nextMonthButton.disabled = timelineContainer.scrollLeft >= maxScrollLeft - 1;
 }
 
 previousMonthButton.addEventListener("click", () => scrollTimelineByMonth(-1));
 nextMonthButton.addEventListener("click", () => scrollTimelineByMonth(1));
-timelineContainer.addEventListener("scroll", updateMonthButtons);
-window.addEventListener("resize", updateMonthButtons);
+timelineContainer.addEventListener("scroll", updateControlButtons);
+window.addEventListener("resize", updateControlButtons);
 
 // ------------------------------
 // Today-Line beim Laden
@@ -348,7 +348,7 @@ window.addEventListener("resize", updateMonthButtons);
 document.addEventListener("DOMContentLoaded", () => {
     updateTodayLine();
     updateTimelineHeader();
-    updateMonthButtons();
+    updateControlButtons();
 });
 
 // ------------------------------

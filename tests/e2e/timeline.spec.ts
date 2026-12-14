@@ -277,6 +277,50 @@ test.describe("Desktop-Timeline", () => {
         }
     });
 
+    test("Button-Zustände: Start und ‹ am Anfang, › am Ende deaktiviert, Fokusrahmen nur per Tastatur", async ({ page }) => {
+        await openTimeline(page);
+
+        const disabledStates = () =>
+            page.evaluate(() => ["previous", "start", "today", "next"].map((name) => (document.getElementById(`timeline-${name}`) as HTMLButtonElement).disabled));
+
+        expect(await disabledStates(), "Mitte").toEqual([false, false, false, false]);
+
+        await page.locator("#timeline-start").click();
+        await expect.poll(disabledStates, { message: "Anfang" }).toEqual([true, true, false, false]);
+
+        const disabledStyle = await page.locator("#timeline-start").evaluate((element) => {
+            const { backgroundColor, color } = getComputedStyle(element);
+
+            return { backgroundColor, color, opacity: getComputedStyle(element).opacity };
+        });
+
+        expect(disabledStyle).toEqual({ backgroundColor: "rgba(255, 255, 255, 0.75)", color: "rgba(0, 0, 0, 0.35)", opacity: "1" });
+
+        await container(page).evaluate((element) => element.scrollTo({ left: element.scrollWidth, behavior: "instant" }));
+        await expect.poll(disabledStates, { message: "Ende" }).toEqual([false, false, false, true]);
+
+        const outlineAfterClick = await page.locator("#timeline-today").evaluate((element) => {
+            (element as HTMLElement).click();
+            return getComputedStyle(element).outlineStyle;
+        });
+
+        expect(outlineAfterClick, "kein Fokusrahmen nach Klick").toBe("none");
+
+        // WebKit überspringt Buttons beim Tabben (Safari-Voreinstellung), der Tastaturfokus ist dort nicht prüfbar.
+        test.skip(test.info().project.name === "webkit", "Tab fokussiert in WebKit keine Buttons");
+
+        await page.locator("#timeline-start").focus();
+        await page.keyboard.press("Tab");
+
+        const focusStyle = await page.locator("#timeline-today").evaluate((element) => {
+            const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(element);
+
+            return { outlineStyle, outlineWidth, outlineOffset };
+        });
+
+        expect(focusStyle).toEqual({ outlineStyle: "solid", outlineWidth: "2px", outlineOffset: "-4px" });
+    });
+
     test("Konsole: keine Fehler beim Laden und Scrollen", async ({ page }) => {
         const errors: string[] = [];
 
