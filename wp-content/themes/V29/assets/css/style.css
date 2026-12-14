@@ -40,6 +40,7 @@
     --month-width: max(170px, 100vw * 170 / 1920);
     --font-sans: "V29 Sans", Arial, sans-serif;
     --section-gap: 5rem;
+    --hero-gap: 2.5rem;
     --row-height: 9rem;
     --year-row-height: 1.75rem;
     --month-row-height: 1.75rem;
@@ -128,24 +129,30 @@ a:hover {
     z-index: 1;
     mix-blend-mode: screen;
     --hero-ratio: 1920 / 620;
+    /* Share of the video height that is black below the lettering in the last frame. */
+    --hero-trim: 0.0048;
 }
 
 @media (max-width: 800px) {
     .title-video {
         --hero-ratio: 972 / 1080;
+        --hero-trim: 0.0102;
     }
 }
 
 @media (max-width: 500px) {
     .title-video {
         --hero-ratio: 810 / 1080;
+        --hero-trim: 0.0537;
     }
 }
 
 @supports (width: round(down, 1px, 1px)) {
     .title-video {
         width: round(down, 98vw, 1px);
-        height: round(down, min(98vw / (var(--hero-ratio)), 58vh), 1px);
+        --hero-height: round(down, min(98vw / (var(--hero-ratio)), 58vh), 1px);
+        height: var(--hero-height);
+        margin-block-end: calc(var(--hero-height) * var(--hero-trim) * -1);
         flex-shrink: 0;
     }
 }
@@ -153,7 +160,7 @@ a:hover {
 .timeline-section {
     position: relative;
     width: 100%;
-    margin-block-start: var(--section-gap);
+    margin-block-start: var(--hero-gap);
     /* Width of the row title column; script.js replaces it with the measured width of the longest title. */
     --label-width: var(--month-width);
 }
