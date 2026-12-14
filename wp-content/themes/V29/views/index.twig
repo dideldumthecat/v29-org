@@ -128,12 +128,6 @@
                         {% endfor %}
                     </div>
                 </div>
-                <div class="timeline-controls">
-                    <button id="timeline-previous" aria-label="Einen Monat zurück">‹</button>
-                    <button id="timeline-start">Start</button>
-                    <button id="timeline-today">Heute</button>
-                    <button id="timeline-next" aria-label="Einen Monat vor">›</button>
-                </div>
             </div>
 
             <div class="timeline-container">
@@ -175,6 +169,12 @@
                 {% for row in rows %}
                     <div class="row-title"><span class="row-title__glass" aria-hidden="true"></span><div class="row-title__label">{{ row.title }}</div></div>
                 {% endfor %}
+            </div>
+            <div class="timeline-controls">
+                <button id="timeline-previous" aria-label="Einen Monat zurück">‹</button>
+                <button id="timeline-start">Start</button>
+                <button id="timeline-today">Heute</button>
+                <button id="timeline-next" aria-label="Einen Monat vor">›</button>
             </div>
         </section>
     </main>

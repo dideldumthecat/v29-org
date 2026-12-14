@@ -662,19 +662,22 @@ a.cell[href^="http"] {
 }
 
 .timeline-controls {
-    --controls-inset: 2px;
-    position: absolute;
-    top: var(--controls-inset);
-    right: var(--milestone-bar-width);
-    /* Above the year labels (30) in the header. */
-    z-index: 40;
+    position: sticky;
+    bottom: 1.5rem;
+    /* Above the title column (10), below the today line (2000). */
+    z-index: 20;
     display: flex;
-    gap: 1px;
+    gap: 2px;
+    padding: 2px;
+    background: rgba(0, 0, 0, 0.08);
+    width: max-content;
+    margin-block-start: 1.5rem;
+    margin-inline: auto;
 }
 
 .timeline-controls button {
-    block-size: calc(var(--year-row-height) - 2 * var(--controls-inset));
-    padding: 0 calc(0.75rem - var(--controls-inset));
+    block-size: 2rem;
+    padding: 0 0.9rem;
     cursor: pointer;
     border-radius: 0;
     border: 0 solid #000;
