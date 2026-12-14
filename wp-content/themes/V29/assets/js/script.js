@@ -503,6 +503,13 @@ const timelinePositioned = new Promise((resolve) => {
     });
 });
 
+// Ends the placeholder of a media cell. An error ends it too, so the shimmer does not run forever.
+document.querySelectorAll(".thumbnail").forEach((thumbnail) => {
+    ["load", "loadeddata", "error"].forEach((type) => {
+        thumbnail.addEventListener(type, () => thumbnail.closest(".media-cell").classList.add("is-loaded"), { once: true });
+    });
+});
+
 const thumbnailLoader = new IntersectionObserver((entries) => {
     entries.forEach(({ target, isIntersecting }) => {
         if (!isIntersecting) return;
