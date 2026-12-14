@@ -46,6 +46,8 @@
     --month-row-height: 1.75rem;
     /* Year row, 1px grid gap, month row. */
     --band-height: calc(var(--year-row-height) + 1px + var(--month-row-height));
+    --controls-height: calc(2rem + 4px);
+    --controls-bottom: 1.5rem;
     --segments-bottom: calc(1.5rem + env(safe-area-inset-bottom));
     --glass-background: rgba(0, 0, 0, 0.2);
     --glass-backdrop-filter: blur(16px);
@@ -750,7 +752,7 @@ a.cell[href^="http"] {
 
 .timeline-controls {
     position: sticky;
-    bottom: 1.5rem;
+    bottom: var(--controls-bottom);
     /* Above the title column (10), below the today line (2000). */
     z-index: 20;
     display: flex;
@@ -973,5 +975,33 @@ a.cell[href^="http"] {
         width: auto;
         max-height: var(--available-height);
         margin-top: 0;
+    }
+}
+
+@media (pointer: coarse) {
+    :root {
+        --controls-height: calc(2.75rem + 4px);
+    }
+}
+
+/* The notch can sit at either side: the page extends under it (viewport-fit=cover), so the title bars and the year
+   label keep their distance from the inset. */
+@media (max-width: 800px), (orientation: landscape) and (max-height: 500px) {
+    .row-title__label {
+        padding-inline: calc(12px + env(safe-area-inset-left)) calc(12px + env(safe-area-inset-right));
+    }
+
+    .year:not(.year-compressed) > span {
+        left: calc(var(--label-width) + env(safe-area-inset-left));
+    }
+}
+
+/* One row (bar and lane) fills the screen between the band and the controls. Unit: svh, not dvh. The page scrolls
+   under the toolbars, which collapse and return while it does, so dvh would resize the rows mid-scroll and break the
+   row snapping. The gallery above uses dvh. */
+@media (orientation: landscape) and (max-height: 500px) {
+    :root {
+        --controls-bottom: calc(12px + env(safe-area-inset-bottom));
+        --row-height: max(160px, calc(100svh - var(--band-height) - var(--title-bar-height) - var(--controls-bottom) - var(--controls-height)));
     }
 }

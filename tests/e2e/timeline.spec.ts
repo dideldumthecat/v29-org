@@ -921,6 +921,105 @@ test.describe("Galerie mobil (Querformat)", () => {
     });
 });
 
+test.describe("Querformat: Zeilenhöhe, Controls, Safe Areas", () => {
+    // Spurhöhe = Viewport − Band − Titelleiste − Controls-Bereich, mindestens 160 px.
+    async function expectLaneFillsScreen(page: Page, viewportHeight: number) {
+        await openTimeline(page);
+
+        const bandHeight = await lengthOf(section(page), "var(--band-height)");
+        const titleBarHeight = await lengthOf(section(page), "var(--title-bar-height)");
+        const bottomOffset = await lengthOf(section(page), "var(--controls-bottom)");
+        const controlsHeight = (await rectOf(controls(page))).height;
+        const expectedLane = Math.max(160, viewportHeight - bandHeight - titleBarHeight - bottomOffset - controlsHeight);
+        // Unter der Mindesthöhe reicht der Platz nicht, dann ragt die Spur unter die Controls.
+        const laneFitsAboveControls = expectedLane > 160;
+
+        expect(await lengthOf(section(page), "var(--row-height)"), "Spurhöhe nach Formel").toBeCloseTo(expectedLane, 0);
+        expect(bottomOffset, "Controls 12 px über dem Rand").toBe(12);
+
+        for (const rowIndex of [0, 1]) {
+            await scrollPageTo(page, await rowSnapTop(page, rowIndex));
+
+            await expect(async () => {
+                const titleRect = await rectOf(page.locator(".row-title").nth(rowIndex));
+                const controlsRect = await rectOf(controls(page));
+
+                expectNear(titleRect.top, bandHeight, 1, `Titelleiste ${rowIndex} unter dem Band`);
+                expectNear(titleRect.height, titleBarHeight + expectedLane, 1, `Zeilenbox ${rowIndex}`);
+                expectNear(viewportHeight - controlsRect.bottom, 12, 1, "Controls-Abstand zum unteren Rand");
+
+                if (laneFitsAboveControls) {
+                    expectNear(titleRect.bottom, controlsRect.top, 1, "Zeile füllt den Bereich bis zu den Controls");
+                }
+            }).toPass();
+        }
+    }
+
+    test.describe("844 × 390", () => {
+        test.use({ viewport: { width: 844, height: 390 } });
+
+        test("Eine Zeile füllt den Bereich unter dem Band, Controls überdecken die Spur nicht", async ({ page }) => {
+            await expectLaneFillsScreen(page, 390);
+        });
+    });
+
+    test.describe("Niedriger Viewport 640 × 280: Mindesthöhe 160 px", () => {
+        test.use({ viewport: { width: 640, height: 280 } });
+
+        test("Spur bleibt bei 160 px", async ({ page }) => {
+            await expectLaneFillsScreen(page, 280);
+            expect(await lengthOf(section(page), "var(--row-height)")).toBe(160);
+        });
+    });
+
+    test.describe("Hochformat 390 × 844 unverändert", () => {
+        test.use({ viewport: { width: 390, height: 844 } });
+
+        test("Spur 240 px, Controls 1.5 rem über dem Rand", async ({ page }) => {
+            await openTimeline(page);
+
+            expect(await lengthOf(section(page), "var(--row-height)")).toBe(240);
+            expect(await lengthOf(section(page), "var(--controls-bottom)")).toBe(24);
+            expectNear(844 - (await rectOf(controls(page))).bottom, 24, 1, "Controls-Abstand zum unteren Rand");
+        });
+    });
+
+    test.describe("Safe Areas (Notch links/rechts, Home-Indikator unten)", () => {
+        test.skip(({ browserName }) => browserName !== "chromium", "Safe-Area-Emulation per CDP nur in Chromium");
+        test.use({ viewport: { width: 844, height: 390 } });
+
+        test("Titelleisten, Jahreszahl und Controls halten Abstand zu den Rändern", async ({ page }) => {
+            const client = await page.context().newCDPSession(page);
+
+            await client.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: 47, right: 47, top: 0, bottom: 21 } });
+            await openTimeline(page);
+
+            await scrollToSectionOffset(page, 100);
+            await scrollContainerTo(page, 600);
+
+            await expect(async () => {
+                const label = await page.locator(".row-title__label").first().evaluate((element) => {
+                    const range = document.createRange();
+
+                    range.selectNodeContents(element);
+
+                    const { left, right } = range.getBoundingClientRect();
+
+                    return { left, right };
+                });
+
+                expect(label.left, "Titeltext hinter dem linken Inset").toBeGreaterThanOrEqual(12 + 47 - 0.5);
+                expect(label.right, "Titeltext vor dem rechten Inset").toBeLessThanOrEqual(844 - 12 - 47 + 0.5);
+
+                const yearLefts = await page.locator(".year:not(.year-compressed) > span").evaluateAll((spans) => spans.map((span) => span.getBoundingClientRect().left));
+
+                expect(yearLefts.some((left) => Math.abs(left - 47) <= 0.5), `Jahreszahl bei x 47 (gefunden: ${yearLefts.join(", ")})`).toBe(true);
+                expectNear(390 - (await rectOf(controls(page))).bottom, 12 + 21, 1, "Controls über dem Home-Indikator");
+            }).toPass();
+        });
+    });
+});
+
 // Eine Medien-Slide nutzt die Höhe zwischen 12 px Rand oben und der Zone der Segmentleiste unten (24 + 4 + 12 px).
 const galleryTopMargin = 12;
 const galleryBottomZone = 24 + 4 + 12;
@@ -1050,6 +1149,18 @@ test.describe("Galerie mobil (Querformat): Medium und Beschriftung", () => {
             expectNear(image.height, availableHeight, 1, "volle Höhe bei 390");
             expectNear(image.top - galleryTopMargin, 390 - galleryBottomZone - Math.max(image.bottom, caption.bottom), 2, "Block senkrecht mittig");
         }).toPass();
+    });
+
+    // Die Symbolleisten von iOS Safari lassen sich in Desktop-Engines nicht nachstellen, dort sind svh und dvh gleich. Der
+    // Unterschied wird deshalb am Quelltext festgehalten: Galerie dvh, Spurhöhe der Timeline svh.
+    test("Einheiten: Galerie in dvh, Spurhöhe der Timeline in svh", async ({ page }) => {
+        await openTimeline(page);
+
+        const css = await page.evaluate(async () => (await fetch((document.querySelector('link[href*="assets/css/style.css"]') as HTMLLinkElement).href)).text());
+
+        expect(css).toMatch(/--available-height: calc\(100dvh /);
+        expect(css).toMatch(/--row-height: max\(160px, calc\(100svh /);
+        expect(css, "keine svh-Höhe in der Galerie").not.toMatch(/--available-height: calc\(100svh/);
     });
 
     test("Lange Beschriftung (~140 Zeichen): das Bild behält seine Höhe, die Spalte läuft nicht in die Segmentleiste", async ({ page }) => {
