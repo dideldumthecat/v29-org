@@ -1809,12 +1809,13 @@ for (const [name, viewport] of [
 }
 
 // Periode und Meilenstein-Balken: Die Periode endet 1 px vor ihrer Spalte, so wie die Zeilen 1 px Abstand haben.
+// Textblöcke sind höchstens 3 (Desktop) bzw. 2 (mobil) Monatsbreiten breit, schmalere Zellen umbrechen früher.
 for (const [name, viewport] of [
     ["Desktop 1440 × 900", { width: 1440, height: 900 }],
     ["Hochformat 390 × 844", { width: 390, height: 844 }],
     ["Querformat 844 × 390", { width: 844, height: 390 }]
 ] as const) {
-    test.describe(`Perioden (${name})`, () => {
+    test.describe(`Perioden und Textbreite (${name})`, () => {
         test.use({ viewport });
 
         test("Periode vor einem Meilenstein: 1 px Lücke zwischen Box und Balken, Raster unverändert", async ({ page }) => {
@@ -1860,6 +1861,52 @@ for (const [name, viewport] of [
 
             expect(margins.length).toBeGreaterThan(0);
             expect(new Set(margins)).toEqual(new Set(["1px"]));
+        });
+
+        test("Kein Text-Block ist breiter als 3 Monate (mobil 2), bei verlinkten Meilensteinen sitzt der Pfeil direkt an der längsten Zeile", async ({ page }) => {
+            await openTimeline(page);
+
+            const limit = (viewport.width < 1000 ? 2 : 3) * (await lengthOf(section(page), "var(--month-width)"));
+
+            const blocks = await page.evaluate(() =>
+                [...document.querySelectorAll<HTMLElement>(".cell.milestone, .cell.period")].flatMap((cell) => {
+                    const blocks = cell.querySelector(".cell-text") ? [cell.querySelector<HTMLElement>(".cell-text")!] : ([...cell.children] as HTMLElement[]);
+
+                    return blocks.map((block) => ({ text: block.textContent!.trim().slice(0, 30), width: block.getBoundingClientRect().width }));
+                })
+            );
+
+            expect(blocks.length).toBeGreaterThan(10);
+            // Mindestens ein Block nutzt die Grenze aus, sonst prüfte der Test nichts.
+            expect(Math.max(...blocks.map((block) => block.width)), "ein Block erreicht die Grenze").toBeGreaterThan(limit - 1);
+
+            for (const block of blocks) {
+                expect(block.width, `Textblock „${block.text}“ höchstens ${limit} px`).toBeLessThanOrEqual(limit + 0.5);
+            }
+
+            const arrows = await page.evaluate(() =>
+                [...document.querySelectorAll<HTMLElement>("a.cell.milestone")].map((cell) => {
+                    const text = cell.querySelector(".cell-text")!;
+                    const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+                    const range = document.createRange();
+                    let longestRight = -Infinity;
+
+                    while (walker.nextNode()) {
+                        range.selectNodeContents(walker.currentNode);
+                        for (const rect of range.getClientRects()) longestRight = Math.max(longestRight, rect.right);
+                    }
+
+                    return { text: text.textContent!.trim().slice(0, 30), gap: cell.querySelector(".cell-arrow")!.getBoundingClientRect().left - longestRight, lines: new Set([...text.querySelectorAll("p")].map((p) => p.getBoundingClientRect().height)).size };
+                })
+            );
+
+            expect(arrows.length, "verlinkter Meilenstein vorhanden").toBeGreaterThan(0);
+
+            for (const arrow of arrows) {
+                // 5 px Abstand (margin-left) plus bis zu 1 px Rundung der auf ganze Pixel aufgerundeten Breite.
+                expect(arrow.gap, `Pfeil neben der längsten Zeile von „${arrow.text}“`).toBeGreaterThanOrEqual(4.5);
+                expect(arrow.gap, `Pfeil neben der längsten Zeile von „${arrow.text}“`).toBeLessThanOrEqual(6.5);
+            }
         });
     });
 }

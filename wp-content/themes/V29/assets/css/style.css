@@ -53,6 +53,7 @@
     --glass-backdrop-filter: blur(16px);
     --separator-line: rgba(255, 255, 255, 0.35);
     --milestone-bar-width: 10px;
+    --text-max-months: 3;
 }
 
 .sr-only {
@@ -731,6 +732,13 @@ a.cell[href^="http"] {
     text-decoration: none;
 }
 
+/* Text wraps at a few month widths; a narrower cell wraps it at its own width. A linked item holds its text in
+   .cell-text; otherwise the text blocks are direct children of the cell. */
+.cell:is(.milestone, .period) > :not(.cell-content),
+.cell-text {
+    max-inline-size: calc(var(--text-max-months) * var(--month-width));
+}
+
 .cell-content {
     display: flex;
     align-items: flex-start;
@@ -821,6 +829,7 @@ a.cell[href^="http"] {
 @media (max-width: 800px), (orientation: landscape) and (max-height: 500px) {
     :root {
         --month-width: 200px;
+        --text-max-months: 2;
         --row-height: 240px;
         --title-bar-height: 26px;
     }
