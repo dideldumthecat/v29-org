@@ -77,29 +77,13 @@ async function middleRowIndex(page: Page) {
     return Math.floor((await page.locator(".row-title").count()) / 2);
 }
 
-// Wartet, bis .timeline-container nach einer Smooth-Scroll-Animation stillsteht.
-function waitForHorizontalScroll(page: Page) {
-    return page.evaluate(
-        () =>
-            new Promise<void>((resolve) => {
-                const timelineContainer = document.querySelector(".timeline-container")!;
-                let previous = NaN;
-                let stillFrames = 0;
-
-                const tick = () => {
-                    stillFrames = timelineContainer.scrollLeft === previous ? stillFrames + 1 : 0;
-                    previous = timelineContainer.scrollLeft;
-
-                    if (stillFrames >= 15) resolve();
-                    else requestAnimationFrame(tick);
-                };
-
-                requestAnimationFrame(tick);
-            })
-    );
-}
-
 const scrollLeftOf = (page: Page) => container(page).evaluate((element) => element.scrollLeft);
+
+function expectScrollLeftNear(page: Page, expected: number, tolerance: number, label: string) {
+    return expect
+        .poll(async () => Math.abs((await scrollLeftOf(page)) - expected), { message: `${label}: erwartet ${expected} (±${tolerance})` })
+        .toBeLessThanOrEqual(tolerance);
+}
 
 test.describe("Desktop-Timeline", () => {
     test("Ausgangsansicht: Band lose, Controls zentriert am unteren Rand", async ({ page }) => {
@@ -264,24 +248,24 @@ test.describe("Desktop-Timeline", () => {
         const monthWidth = await lengthOf(section(page), "var(--month-width)");
 
         await page.locator("#timeline-start").click();
-        await waitForHorizontalScroll(page);
-        expectNear(await scrollLeftOf(page), 0, 1, "scrollLeft nach Start");
+        await expectScrollLeftNear(page, 0, 1, "scrollLeft nach Start");
 
         await page.locator("#timeline-today").click();
-        await waitForHorizontalScroll(page);
 
-        const todayRect = await rectOf(page.locator(".today-line"));
-        const containerRect = await rectOf(container(page));
+        await expect
+            .poll(
+                async () => {
+                    const todayRect = await rectOf(page.locator(".today-line"));
+                    const containerRect = await rectOf(container(page));
 
-        expectNear(
-            (todayRect.left + todayRect.right) / 2,
-            (containerRect.left + containerRect.right) / 2,
-            monthWidth,
-            "Heute-Linie mittig"
-        );
+                    return Math.abs((todayRect.left + todayRect.right) / 2 - (containerRect.left + containerRect.right) / 2);
+                },
+                { message: "Heute-Linie mittig" }
+            )
+            .toBeLessThanOrEqual(monthWidth);
 
         await page.locator("#timeline-start").click();
-        await waitForHorizontalScroll(page);
+        await expectScrollLeftNear(page, 0, 1, "scrollLeft nach Start");
 
         for (const [button, expected] of [
             ["#timeline-next", 1],
@@ -289,8 +273,7 @@ test.describe("Desktop-Timeline", () => {
             ["#timeline-previous", 1]
         ] as const) {
             await page.locator(button).click();
-            await waitForHorizontalScroll(page);
-            expectNear(await scrollLeftOf(page), expected * monthWidth, 1, `scrollLeft nach ${button}`);
+            await expectScrollLeftNear(page, expected * monthWidth, 1, `scrollLeft nach ${button}`);
         }
     });
 
