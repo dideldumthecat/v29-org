@@ -23,6 +23,8 @@ let activeIndex = 0;
 // Monatsdefinition pro Jahr (aus PHP, siehe window.V29Timeline)
 const monthsPerYear = (window.V29Timeline && window.V29Timeline.monthsPerYear) || {};
 
+// Keep identical to the mobile @media conditions in style.css.
+const mobileQuery = window.matchMedia("(max-width: 800px), (orientation: landscape) and (max-height: 500px)");
 const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 function getSmoothBehavior() {
@@ -207,8 +209,9 @@ function getMonthWidth() {
     return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--month-width"));
 }
 
+// On mobile the titles are full-width bars above the lanes, so there is no title column.
 function getLabelWidth() {
-    return timelineTitles.getBoundingClientRect().width;
+    return mobileQuery.matches ? 0 : timelineTitles.getBoundingClientRect().width;
 }
 
 function getTodayPosition() {
@@ -246,10 +249,13 @@ timelineContainer.addEventListener("scroll", updateTodayLine);
 // Breite der Titelspalte: längster Zeilentitel
 // ------------------------------
 // .timeline-titles bemisst die Spalte per max-content; Zeilen-Grid und Kopfzeile übernehmen das Maß über --label-width.
-new ResizeObserver(() => {
+function updateLabelWidth() {
     timelineSection.style.setProperty("--label-width", getLabelWidth() + "px");
     updateTodayLine();
-}).observe(timelineTitles);
+}
+
+new ResizeObserver(updateLabelWidth).observe(timelineTitles);
+mobileQuery.addEventListener("change", updateLabelWidth);
 
 // ------------------------------
 // Kopfzeilen mit der Timeline mitführen

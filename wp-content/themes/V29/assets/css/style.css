@@ -175,7 +175,8 @@ a:hover {
 /* .is-stuck is toggled in script.js while the band is pinned to the top. */
 .timeline-band.is-stuck::before {
     /* The separator line only runs across the title column. */
-    --band-separator: linear-gradient(var(--separator-line), var(--separator-line)) left bottom / var(--label-width) 1px no-repeat;
+    --separator-width: var(--label-width);
+    --band-separator: linear-gradient(var(--separator-line), var(--separator-line)) left bottom / var(--separator-width) 1px no-repeat;
     content: "";
     position: absolute;
     inset: 0;
@@ -721,6 +722,57 @@ a.cell[href^="http"] {
         &#timeline-next {
             font-size: 26px;
         }
+    }
+}
+
+/* Without a title column, each row gets a full-width title bar above its lane: the grid's row gap and the
+   container's top padding leave room for the bars. Each .row-title spans bar and lane, so the bar sticks below
+   the band through the desktop rules for the glass and the label. */
+@media (max-width: 800px), (orientation: landscape) and (max-height: 500px) {
+    :root {
+        --month-width: 200px;
+        --row-height: 240px;
+        --title-bar-height: 26px;
+    }
+
+    .timeline-band.is-stuck::before {
+        --separator-width: 100%;
+    }
+
+    .timeline-container {
+        padding-top: var(--title-bar-height);
+    }
+
+    .timeline {
+        gap: var(--title-bar-height) 0;
+    }
+
+    /* Only the bar (glass strip and label) takes clicks, so the lanes below stay swipeable and tappable. */
+    .timeline-titles {
+        width: 100%;
+        grid-auto-rows: calc(var(--title-bar-height) + var(--row-height));
+        gap: 0;
+        pointer-events: none;
+    }
+
+    .row-title {
+        pointer-events: none;
+
+        &::after {
+            display: none;
+        }
+    }
+
+    .row-title__glass::before {
+        height: var(--title-bar-height);
+        margin-bottom: calc(-1 * var(--title-bar-height));
+        pointer-events: auto;
+    }
+
+    .row-title__label {
+        padding: 0 12px;
+        line-height: var(--title-bar-height);
+        pointer-events: auto;
     }
 }
 
