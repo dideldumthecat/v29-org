@@ -525,7 +525,7 @@ a:hover {
     display: none;
     position: fixed;
     inset: 0;
-    /* Above the timeline band (1000), below the impressum overlay (4015). */
+    /* Above the timeline band (1000). */
     z-index: 3500;
     justify-content: center;
     align-items: flex-start;
@@ -536,10 +536,8 @@ a:hover {
     backdrop-filter: blur(40px) saturate(60%);
 }
 
-/* Lock page scrolling while an overlay is open (classes toggled in script.js).
-   The impressum overlay stays scrollable through its own overflow-y: auto. */
-body.lightbox-open,
-body.impressum-open {
+/* Lock page scrolling while the lightbox is open (class toggled in script.js). */
+body.lightbox-open {
     overflow: hidden;
 }
 
@@ -864,45 +862,6 @@ a.cell[href^="http"] {
     .row-title {
         scroll-snap-align: start;
     }
-}
-
-.impressum-overlay {
-    position: fixed;
-    inset: 0;
-    width: 100vw;
-    height: 100dvh;
-    background: white;
-    display: none;
-    justify-content: center;
-    align-items: flex-start;
-    z-index: 4015;
-    padding: 40px 20px;
-    overflow-y: auto;
-}
-
-.impressum-content {
-    width: 100%;
-    color: black;
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    line-height: 1.5;
-}
-
-.impressum-close {
-    position: fixed;
-    bottom: 20px;
-    right: 20px;
-    padding: 0 12px;
-    background: black;
-    color: white;
-    border: none;
-    cursor: pointer;
-    z-index: 4100;
-}
-
-.impressum-close:hover {
-    background: #eee;
 }
 
 /* The track scrolls sideways with one snap per slide, and the first and last slide get a margin that lets them center,

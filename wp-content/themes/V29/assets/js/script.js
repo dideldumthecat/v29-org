@@ -201,14 +201,14 @@ window.addEventListener("resize", () => {
     centerActive("instant");
 });
 
-function openLightbox(mediaData) {
+function openLightbox(mediaData, hash) {
     mediaList = mediaData;
     activeIndex = 0;
 
     renderCarousel();
 
     // The history entry lets the back gesture close the lightbox instead of leaving the page.
-    if (!isLightboxOpen()) history.pushState({ v29Lightbox: true }, "");
+    if (!isLightboxOpen()) history.pushState({ v29Lightbox: true }, "", hash ? "#" + hash : undefined);
 
     lightbox.style.display = "flex";
     lightbox.scrollTop = 0;
@@ -477,23 +477,35 @@ document.querySelectorAll(".row-title").forEach((title, index) => {
 });
 
 // ------------------------------
-// Impressum
+// Impressum und weitere Rechtstexte
 // ------------------------------
-const impressumOverlay = document.getElementById("impressum-overlay");
-const impressumClose = document.getElementById("impressum-close");
-const impressumLink = document.getElementById("impressum-link");
+function openLegal(name) {
+    const template = document.getElementById("legal-" + name);
 
-impressumLink.addEventListener("click", (e) => {
-    e.preventDefault();
-    impressumOverlay.style.display = "flex";
-    document.body.classList.add("impressum-open");
+    if (template) openLightbox([{ format: "page", html: template.innerHTML, title: template.dataset.title }], name);
+}
+
+document.querySelectorAll("[data-legal]").forEach((link) => {
+    link.addEventListener("click", (event) => {
+        event.preventDefault();
+        openLegal(link.dataset.legal);
+    });
 });
 
-impressumClose.addEventListener("click", () => {
-    impressumOverlay.style.display = "none";
-    document.body.classList.remove("impressum-open");
-});
+// A link with #name opens that text after loading or when the hash changes in the loaded page. The entry itself
+// loses the hash first, so the slide's own history entry is the only one that carries it and closing leads back to
+// a URL without it.
+function openLegalFromHash() {
+    const name = location.hash.slice(1);
 
+    if (isLightboxOpen() || !document.getElementById("legal-" + name)) return;
+
+    history.replaceState(null, "", location.pathname + location.search);
+    openLegal(name);
+}
+
+window.addEventListener("load", openLegalFromHash);
+window.addEventListener("hashchange", openLegalFromHash);
 
 // ------------------------------
 // Background
