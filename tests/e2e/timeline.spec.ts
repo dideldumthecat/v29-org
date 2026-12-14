@@ -1014,6 +1014,10 @@ test.describe("Querformat: Zeilenhöhe, Controls, Safe Areas", () => {
                 const yearLefts = await page.locator(".year:not(.year-compressed) > span").evaluateAll((spans) => spans.map((span) => span.getBoundingClientRect().left));
 
                 expect(yearLefts.some((left) => Math.abs(left - 47) <= 0.5), `Jahreszahl bei x 47 (gefunden: ${yearLefts.join(", ")})`).toBe(true);
+
+                const monthLefts = await page.locator(".header > span").evaluateAll((spans) => spans.map((span) => span.getBoundingClientRect().left));
+
+                expect(monthLefts.some((left) => Math.abs(left - 47) <= 0.5), `Monatsname bei x 47 (gefunden: ${monthLefts.join(", ")})`).toBe(true);
                 expectNear(390 - (await rectOf(controls(page))).bottom, 12 + 21, 1, "Controls über dem Home-Indikator");
             }).toPass();
         });
@@ -1713,3 +1717,69 @@ test.describe("Schriftgröße der Timeline-Texte (390 × 844)", () => {
         if (browserName === "chromium") expect(result.textSizeAdjust).toBe("100%");
     });
 });
+
+// Die Monatsnamen kleben wie die Jahreszahlen am linken Rand der Zeitleiste (hinter der Titelspalte), bis ihre Spalte vorbei ist.
+for (const [name, viewport] of [
+    ["Desktop 1440 × 900", { width: 1440, height: 900 }],
+    ["Hochformat 390 × 844", { width: 390, height: 844 }],
+    ["Querformat 844 × 390", { width: 844, height: 390 }]
+] as const) {
+    test.describe(`Monatsnamen kleben (${name})`, () => {
+        test.use({ viewport });
+
+        test("Teilweise ausgeblendeter Monat klebt am linken Rand, der nächste steht am Spaltenanfang, nach einem Monat übernimmt er", async ({ page }) => {
+            await openTimeline(page);
+
+            const monthWidth = await lengthOf(section(page), "var(--month-width)");
+            const labelWidth = await lengthOf(section(page), "var(--label-width)");
+            // Zwei aufeinanderfolgende Monatsspalten aus der Mitte der Timeline.
+            const pair = await page.locator(".header > span").evaluateAll((spans, monthWidth) => {
+                const lefts = spans.map((span) => (span.parentElement as HTMLElement).offsetLeft);
+                const candidates = lefts.map((left, index) => index).filter((index) => lefts[index + 1] - lefts[index] === monthWidth);
+
+                return { index: candidates[Math.floor(candidates.length / 2)], left: lefts[candidates[Math.floor(candidates.length / 2)]] };
+            }, monthWidth);
+            const spanLeft = (index: number) => page.locator(".header > span").nth(index).evaluate((span) => span.getBoundingClientRect().left);
+            const spanRight = (index: number) => page.locator(".header > span").nth(index).evaluate((span) => span.getBoundingClientRect().right);
+            const headerLeft = (await rectOf(page.locator(".timeline-header"))).left;
+            const areaLeft = headerLeft + labelWidth;
+
+            // Der Monat ist zur Hälfte nach links aus der Timeline-Fläche geschoben.
+            await scrollContainerTo(page, pair.left - labelWidth + monthWidth / 2);
+
+            await expect(async () => {
+                expectNear(await spanLeft(pair.index), areaLeft, 0.5, "Monatsname klebt am linken Rand der Fläche");
+                expectNear(await spanLeft(pair.index + 1), areaLeft + monthWidth / 2, 0.5, "nächster Monat am Spaltenanfang");
+            }).toPass();
+
+            await scrollContainerTo(page, pair.left - labelWidth + monthWidth);
+
+            await expect(async () => {
+                expect(await spanRight(pair.index), "Name des vorigen Monats ist hinausgeschoben").toBeLessThanOrEqual(areaLeft + 0.5);
+                expectNear(await spanLeft(pair.index + 1), areaLeft, 0.5, "nächster Monat übernimmt am linken Rand");
+            }).toPass();
+        });
+
+        test("Monate und Jahre kleben unabhängig voneinander in ihrer Zeile", async ({ page }) => {
+            await openTimeline(page);
+
+            const monthWidth = await lengthOf(section(page), "var(--month-width)");
+            const labelWidth = await lengthOf(section(page), "var(--label-width)");
+            const areaLeft = (await rectOf(page.locator(".timeline-header"))).left + labelWidth;
+
+            // Eine halbe Monatsbreite hinter dem Spaltenanfang eines Jahres: Jahr und Monat kleben, in ihren Zeilen unterschiedlich.
+            const yearStart = await page.locator(".year:not(.year-compressed)").nth(1).evaluate((year) => (year as HTMLElement).offsetLeft);
+
+            await scrollContainerTo(page, yearStart - labelWidth + monthWidth / 2);
+
+            await expect(async () => {
+                const yearRect = await rectOf(page.locator(".year:not(.year-compressed) > span").nth(1));
+                const monthRects = await page.locator(".header > span").evaluateAll((spans) => spans.map((span) => span.getBoundingClientRect()).map(({ left, top }) => ({ left, top })));
+
+                expectNear(yearRect.left, areaLeft, 0.5, "Jahr klebt");
+                expect(monthRects.some(({ left }) => Math.abs(left - areaLeft) <= 0.5), "ein Monat klebt").toBe(true);
+                expect(Math.min(...monthRects.map(({ top }) => top)), "Monate liegen unter den Jahren").toBeGreaterThan(yearRect.top);
+            }).toPass();
+        });
+    });
+}

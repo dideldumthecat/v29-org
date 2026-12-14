@@ -265,7 +265,8 @@ a:hover {
     overflow: clip;
 }
 
-.year:not(.year-compressed) > span {
+.year:not(.year-compressed) > span,
+.header > span {
     display: block;
     position: sticky;
     top: 0;
@@ -364,6 +365,7 @@ a:hover {
 .header {
     position: sticky;
     z-index: 25;
+    overflow: clip;
 }
 
 .today-line {
@@ -985,13 +987,14 @@ a.cell[href^="http"] {
 }
 
 /* The notch can sit at either side: the page extends under it (viewport-fit=cover), so the title bars and the year
-   label keep their distance from the inset. */
+   and month labels keep their distance from the inset. */
 @media (max-width: 800px), (orientation: landscape) and (max-height: 500px) {
     .row-title__label {
         padding-inline: calc(12px + env(safe-area-inset-left)) calc(12px + env(safe-area-inset-right));
     }
 
-    .year:not(.year-compressed) > span {
+    .year:not(.year-compressed) > span,
+    .header > span {
         left: calc(var(--label-width) + env(safe-area-inset-left));
     }
 }
