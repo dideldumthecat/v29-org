@@ -149,13 +149,24 @@ function v29_build_media_item( $post_id, $col_map ) {
         if ( empty( $file['url'] ) ) {
             continue;
         }
-        $mime = $file['mime_type'] ?? '';
-        $media[] = [
+        $mime  = $file['mime_type'] ?? '';
+        $meta  = wp_get_attachment_metadata( (int) ( $file['ID'] ?? 0 ) ) ?: [];
+        $slide = [
             'format'  => ( strpos( $mime, 'video/' ) === 0 ) ? 'video' : 'image',
             'src'     => $file['url'],
             'caption' => $entry['caption'] ?? '',
             // script.js reads media.white to toggle the .white-image class — not emitted here yet.
         ];
+
+        // script.js sizes the slide from these before the file has loaded.
+        $width  = (int) ( $meta['width'] ?? $file['width'] ?? 0 );
+        $height = (int) ( $meta['height'] ?? $file['height'] ?? 0 );
+        if ( $width > 0 && $height > 0 ) {
+            $slide['width']  = $width;
+            $slide['height'] = $height;
+        }
+
+        $media[] = $slide;
     }
 
     $thumbs = array_filter( $media, fn( $slide ) => $slide['format'] !== 'page' );

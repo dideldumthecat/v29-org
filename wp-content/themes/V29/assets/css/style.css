@@ -46,6 +46,7 @@
     --month-row-height: 1.75rem;
     /* Year row, 1px grid gap, month row. */
     --band-height: calc(var(--year-row-height) + 1px + var(--month-row-height));
+    --segments-bottom: calc(1.5rem + env(safe-area-inset-bottom));
     --glass-background: rgba(0, 0, 0, 0.2);
     --glass-backdrop-filter: blur(16px);
     --separator-line: rgba(255, 255, 255, 0.35);
@@ -559,19 +560,40 @@ body.impressum-open {
     align-items: flex-start;
     overflow: hidden;
     width: 100%;
-    padding: 8vh 50%;
+    padding: 0 50%;
     box-sizing: border-box;
 }
 
+/* A media slide is as tall as the viewport and centers media and caption in it. script.js sets --item-width from the
+   file's dimensions, so the slide has its final width before the file has loaded. Only media and caption take
+   clicks; the empty rest of the slide counts as glass. Unit: dvh, not svh. The page under the lightbox doesn't
+   scroll, so the browser toolbars only change when the user toggles them, and the slide should fill what is visible. */
 .lightbox-item {
     flex: 0 0 auto;
     max-width: 60vw;
     cursor: pointer;
 }
 
+.lightbox-item:not(.is-page) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: var(--item-width, auto);
+    height: 100vh;
+    height: 100dvh;
+    pointer-events: none;
+}
+
+.lightbox-media,
+.lightbox-caption {
+    pointer-events: auto;
+}
+
+/* A page slide stays at the top, as it can be taller than the viewport and scrolls with the lightbox. */
 .lightbox-item.is-page {
     width: min(max(60vw, 480px), 92vw, 720px);
     max-width: none;
+    margin-block: 8vh;
     cursor: default;
 }
 
@@ -633,6 +655,34 @@ body.impressum-open {
     object-fit: contain;
     display: block;
     background: transparent;
+}
+
+/* Fixed to the viewport above the lightbox (3500), so a long page slide scrolls under it. It sits outside .lightbox
+   because the backdrop filter there would make a fixed child scroll with the content. */
+.lightbox-segments {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: var(--segments-bottom);
+    z-index: 3501;
+    display: flex;
+    justify-content: center;
+    gap: 3px;
+    pointer-events: none;
+
+    &[hidden] {
+        display: none;
+    }
+}
+
+.lightbox-segment {
+    width: 22px;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.45);
+
+    &.is-active {
+        background: #000;
+    }
 }
 
 .white-image {
@@ -855,8 +905,114 @@ a.cell[href^="http"] {
     background: #eee;
 }
 
-@media (max-width: 800px) {
+/* The track scrolls sideways with one snap per slide, and the first and last slide get a margin that lets them center,
+   so the neighbors peek in at the edges. A media slide is as tall as the viewport, and its grid is centered between
+   the top margin and the segment bar zone (--available-height). script.js only passes --ratio (width / height); the
+   slide's width follows from it, and --natural-width (the file's own width) keeps the media from being scaled up.
+   Portrait: the media is up to 85vw wide and, together with --caption-budget for the caption below it, at most
+   --available-height high. Landscape: the media gets the full --available-height but leaves --caption-reserve of 94vw
+   for the caption column beside it, which then takes what is left, up to 14em. Only the active slide shows its caption,
+   above its neighbors. */
+@media (max-width: 800px), (orientation: landscape) and (max-height: 500px) {
     .lightbox-track {
         gap: 10px;
+        padding-inline: 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+    }
+
+    .lightbox-item:first-child {
+        margin-inline-start: calc((100% - var(--slide-width, 85vw)) / 2);
+    }
+
+    .lightbox-item:last-child {
+        margin-inline-end: calc((100% - var(--slide-width, 85vw)) / 2);
+    }
+
+    .lightbox-item:not(.is-page),
+    .lightbox-item.is-page {
+        width: var(--slide-width, 85vw);
+        max-width: none;
+        scroll-snap-align: center;
+        scroll-snap-stop: always;
+    }
+
+    .lightbox-item:not(.is-page) {
+        /* dvh follows the toolbars, see .lightbox-item. */
+        --available-height: calc(100dvh - 12px - env(safe-area-inset-top) - var(--segments-bottom) - 4px - 12px);
+        --caption-budget: 8em;
+        --slide-width: min(85vw, var(--natural-width, 85vw), calc((var(--available-height) - var(--caption-budget)) * var(--ratio, 1.7778)));
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        justify-content: normal;
+        align-content: center;
+        box-sizing: border-box;
+        padding-block: calc(12px + env(safe-area-inset-top)) calc(var(--segments-bottom) + 4px + 12px);
+    }
+
+    .lightbox-media {
+        min-height: 0;
+    }
+
+    .lightbox-media img,
+    .lightbox-media video {
+        height: auto;
+        max-height: none;
+        aspect-ratio: var(--ratio, 1.7778);
+    }
+
+    .lightbox-caption {
+        width: max(100%, min(85vw, 22em));
+        max-height: calc(var(--caption-budget) - 10px);
+        overflow-y: auto;
+        text-align: left;
+        opacity: 0;
+        visibility: hidden;
+    }
+
+    .lightbox-item.is-active {
+        position: relative;
+        z-index: 1;
+    }
+
+    .lightbox-item.is-active .lightbox-caption {
+        opacity: 1;
+        visibility: visible;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .lightbox-caption {
+            transition: opacity 150ms, visibility 0s 150ms;
+        }
+
+        .lightbox-item.is-active .lightbox-caption {
+            transition: opacity 150ms;
+        }
+    }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+    .lightbox-item:not(.is-page) {
+        --caption-gap: 16px;
+        --caption-reserve: 12em;
+        --media-width: min(var(--natural-width, 94vw), calc(var(--available-height) * var(--ratio, 1.7778)), calc(94vw - var(--caption-gap) - var(--caption-reserve)));
+        --caption-width: min(14em, calc(94vw - var(--caption-gap) - var(--media-width)));
+        --slide-width: calc(var(--media-width) + var(--caption-gap) + var(--caption-width));
+        grid-template-columns: var(--media-width) var(--caption-width);
+        column-gap: var(--caption-gap);
+        align-items: start;
+    }
+
+    .lightbox-caption {
+        width: auto;
+        max-height: var(--available-height);
+        margin-top: 0;
     }
 }

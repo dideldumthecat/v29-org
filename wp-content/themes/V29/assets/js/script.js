@@ -16,6 +16,7 @@ const nextMonthButton = document.getElementById("timeline-next");
 // Lightbox
 const lightbox = document.getElementById("lightbox");
 const track = document.getElementById("lightbox-track");
+const segments = document.getElementById("lightbox-segments");
 
 let mediaList = [];
 let activeIndex = 0;
@@ -41,11 +42,15 @@ function loadEmbed(item) {
     });
 }
 
-function updateActiveMedia() {
-    const items = document.querySelectorAll(".lightbox-item");
+// The visual state follows the scroll while it runs; it drives the captions and the segment bar.
+function showActive(index) {
+    segments.querySelectorAll(".lightbox-segment").forEach((segment, i) => segment.classList.toggle("is-active", i === index));
+    track.querySelectorAll(".lightbox-item").forEach((item, i) => item.classList.toggle("is-active", i === index));
+}
 
-    items.forEach((item, i) => {
-        item.classList.toggle("is-active", i === activeIndex);
+// The settled state (activeIndex) changes once the snap has come to rest; it drives what must not start mid-swipe.
+function updateActiveMedia() {
+    document.querySelectorAll(".lightbox-item").forEach((item, i) => {
         if (Math.abs(i - activeIndex) <= 1) loadEmbed(item);
 
         const video = item.querySelector("video");
@@ -80,6 +85,10 @@ function buildPageSlide(media) {
 
 function renderCarousel() {
     track.innerHTML = "";
+    segments.replaceChildren(
+        ...mediaList.map(() => Object.assign(document.createElement("span"), { className: "lightbox-segment" }))
+    );
+    segments.hidden = mediaList.length < 2;
 
     mediaList.forEach((media, i) => {
         const item = document.createElement("div");
@@ -122,9 +131,17 @@ function renderCarousel() {
             el.src = media.src;
         }
 
-        el.addEventListener(media.format === "video" ? "loadedmetadata" : "load", () => {
-            if (i === activeIndex) centerActive("instant");
-        });
+        // With known dimensions the slide has its final size before the file loads, so nothing moves afterwards.
+        if (media.width && media.height) {
+            item.style.setProperty("--item-width", `min(${media.width}px, 60vw)`);
+            item.style.setProperty("--ratio", media.width / media.height);
+            item.style.setProperty("--natural-width", `${media.width}px`);
+            el.style.aspectRatio = `${media.width} / ${media.height}`;
+        } else {
+            el.addEventListener(media.format === "video" ? "loadedmetadata" : "load", () => {
+                if (i === activeIndex) centerActive("instant");
+            });
+        }
 
         // 👉 optional: white-image Klasse aus data übernehmen
         if (media.white === true) {
@@ -158,6 +175,7 @@ function renderCarousel() {
 
     requestAnimationFrame(() => {
         centerActive("instant");
+        showActive(activeIndex);
         updateActiveMedia();
     });
 }
@@ -175,21 +193,90 @@ function centerActive(behavior = getSmoothBehavior()) {
     });
 }
 
+const isLightboxOpen = () => lightbox.style.display === "flex";
+
+window.addEventListener("resize", () => {
+    if (!isLightboxOpen()) return;
+
+    centerActive("instant");
+});
+
 function openLightbox(mediaData) {
     mediaList = mediaData;
     activeIndex = 0;
 
     renderCarousel();
 
+    // The history entry lets the back gesture close the lightbox instead of leaving the page.
+    if (!isLightboxOpen()) history.pushState({ v29Lightbox: true }, "");
+
     lightbox.style.display = "flex";
     lightbox.scrollTop = 0;
     document.body.classList.add("lightbox-open");
 }
 
-function closeLightbox() {
+function hideLightbox() {
     lightbox.style.display = "none";
+    segments.hidden = true;
     document.body.classList.remove("lightbox-open");
 }
+
+// While the lightbox's own history entry is current, closing steps back out of it and popstate hides the lightbox,
+// so a close by tap or Escape leaves no entry behind.
+function closeLightbox() {
+    if (!isLightboxOpen()) return;
+
+    history.state?.v29Lightbox ? history.back() : hideLightbox();
+}
+
+window.addEventListener("popstate", () => {
+    if (isLightboxOpen()) hideLightbox();
+});
+
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeLightbox();
+});
+
+// A reload keeps the entry's state although the lightbox is gone.
+if (history.state?.v29Lightbox) history.replaceState(null, "");
+
+function nearestSlideIndex() {
+    const trackRect = track.getBoundingClientRect();
+    const center = trackRect.left + trackRect.width / 2;
+    const distances = [...track.children].map((item) => {
+        const rect = item.getBoundingClientRect();
+
+        return Math.abs(rect.left + rect.width / 2 - center);
+    });
+
+    return distances.indexOf(Math.min(...distances));
+}
+
+// While the track scrolls, the slide closest to the center is shown as active once per frame. A swipe settles on a
+// slide when the scroll events stop for 100 ms; that slide becomes the settled one. The pause keeps a running
+// programmatic scroll, whose target is already settled, from being overruled.
+let scrollFrame = 0;
+let settleTimer;
+
+track.addEventListener("scroll", () => {
+    scrollFrame ||= requestAnimationFrame(() => {
+        scrollFrame = 0;
+        if (isLightboxOpen()) showActive(nearestSlideIndex());
+    });
+
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => {
+        if (!isLightboxOpen()) return;
+
+        const nearest = nearestSlideIndex();
+
+        if (nearest !== activeIndex) {
+            activeIndex = nearest;
+            updateActiveMedia();
+            lightbox.scrollTo({ top: 0, behavior: getSmoothBehavior() });
+        }
+    }, 100);
+});
 
 document.querySelectorAll(".thumbnail").forEach((el) => {
     el.addEventListener("click", (e) => {
