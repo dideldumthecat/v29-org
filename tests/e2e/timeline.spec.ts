@@ -355,6 +355,22 @@ test.describe("Desktop-Timeline", () => {
         expect(focusStyle).toEqual({ outlineStyle: "solid", outlineWidth: "2px", outlineOffset: "-4px" });
     });
 
+    test("Titelspalte: nur die letzte Titelzeile hat keine Trennlinie darunter", async ({ page }) => {
+        await openTimeline(page);
+
+        const separators = await page.locator(".row-title").evaluateAll((titles) =>
+            titles.map((title) => {
+                const { display, height } = getComputedStyle(title, "::after");
+
+                return display !== "none" && parseFloat(height) === 1;
+            })
+        );
+
+        expect(separators.length, "mehrere Titelzeilen").toBeGreaterThan(1);
+        expect(separators.slice(0, -1).every(Boolean), "Trennlinie unter allen außer der letzten").toBe(true);
+        expect(separators.at(-1), "keine Trennlinie unter der letzten").toBe(false);
+    });
+
     test("Konsole: keine Fehler beim Laden und Scrollen", async ({ page }) => {
         const errors: string[] = [];
 
@@ -458,6 +474,14 @@ test.describe("Mobile-Timeline", () => {
                 return Math.abs((todayRect.left + todayRect.right) / 2 - 195);
             })
             .toBeLessThanOrEqual(10);
+    });
+
+    test("Keine Trennlinie unter der letzten Titelleiste", async ({ page }) => {
+        await openTimeline(page);
+
+        const display = await page.locator(".row-title").last().evaluate((title) => getComputedStyle(title, "::after").display);
+
+        expect(display).toBe("none");
     });
 
     test("Kein horizontaler Seitenüberlauf", async ({ page }) => {

@@ -423,6 +423,11 @@ a:hover {
         height: 1px;
         background: var(--separator-line);
     }
+
+    /* The column ends without a line. */
+    &:last-child::after {
+        display: none;
+    }
 }
 
 /* The glass strip sticks below the band and is cut off at the row's end by overflow: clip, so it only covers the part
