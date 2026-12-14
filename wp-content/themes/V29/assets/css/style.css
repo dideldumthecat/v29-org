@@ -114,9 +114,9 @@ a:hover {
     text-align: center;
     display: flex;
     flex-direction: column;
-    justify-content: center;
     align-items: center;
-    height: 60vh;
+    /* The space below the video is only the margin of .timeline-section. */
+    padding-block-end: 0;
 }
 
 .title-video {
