@@ -19,3 +19,8 @@ wp-includes
 wp-*.php
 xmlrpc.php
 index.php
+package.json
+package-lock.json
+playwright.config.ts
+tests
+README.md

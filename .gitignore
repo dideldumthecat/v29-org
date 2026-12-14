@@ -38,3 +38,9 @@ wp-content/themes/*
 
 # AI
 CLAUDE.md
+
+# E2E tests
+node_modules/
+test-results/
+playwright-report/
+playwright/.cache/

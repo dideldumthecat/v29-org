@@ -48,6 +48,18 @@ A WordPress CMS project for the V29 architectural collective. Built on a custom 
 
     The local dev site runs at `https://v29.ddev.site/`.
 
+## End-to-end tests
+
+Playwright tests (Chromium, Firefox, WebKit) check the desktop timeline's scroll and sticky behavior against the local DDEV site. They run on the host, not in the container, so DDEV has to be running and `https://v29.ddev.site` has to be trusted by the host (mkcert).
+
+```sh
+npm install
+npx playwright install
+npm run test:e2e
+```
+
+A single browser: `npm run test:e2e -- --project=webkit`. The tests are in `tests/e2e/`.
+
 ## Sync from live
 
 `ddev sync` mirrors the live site into the local environment: it imports the live database, rewrites the site URL to the local one, and mirrors `wp-content/uploads`. It also installs the same WordPress core and plugin versions locally as on live, even with `--skip-db` and `--skip-files`.
