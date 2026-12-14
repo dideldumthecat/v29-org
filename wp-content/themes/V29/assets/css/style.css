@@ -36,19 +36,6 @@
     initial-value: 170px;
 }
 
-/* Registered so that getComputedStyle() returns pixels; script.js reads them for its observer margins. */
-@property --band-height {
-    syntax: "<length>";
-    inherits: true;
-    initial-value: 0px;
-}
-
-@property --bar-height {
-    syntax: "<length>";
-    inherits: true;
-    initial-value: 0px;
-}
-
 :root {
     --month-width: max(170px, 100vw * 170 / 1920);
     --font-sans: "V29 Sans", Arial, sans-serif;
@@ -58,7 +45,6 @@
     --month-row-height: 1.75rem;
     /* Year row, 1px grid gap, month row. */
     --band-height: calc(var(--year-row-height) + 1px + var(--month-row-height));
-    --bar-height: var(--year-row-height);
     --glass-background: rgba(0, 0, 0, 0.2);
     --glass-backdrop-filter: blur(40px);
     --separator-line: rgba(255, 255, 255, 0.35);
@@ -170,8 +156,6 @@ a:hover {
     margin-block-start: var(--section-gap);
     /* Width of the row title column; script.js replaces it with the measured width of the longest title. */
     --label-width: var(--month-width);
-    /* Height of the full-width bars: script.js sets --collapsed-count, the current bar is not counted. */
-    --stack-height: calc(var(--collapsed-count, 0) * var(--bar-height));
 }
 
 .timeline-band {
@@ -181,53 +165,15 @@ a:hover {
     z-index: 1000;
 }
 
-/* .is-stuck is toggled in script.js (updateStack) while the band is pinned to the top.
-   The glass reaches down over the fully collapsed bars. */
+/* .is-stuck is toggled in script.js while the band is pinned to the top. */
 .timeline-band.is-stuck::before {
     content: "";
     position: absolute;
-    inset: 0 0 calc(-1 * var(--stack-height)) 0;
+    inset: 0;
     z-index: -1;
     background: var(--glass-background);
     -webkit-backdrop-filter: var(--glass-backdrop-filter);
     backdrop-filter: var(--glass-backdrop-filter);
-}
-
-/* Row titles that scrolled out of view, stacked below the band. Hidden bars take no space. */
-.timeline-stack {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    /* The current bar is narrower than the stack; the row content next to it stays clickable. */
-    pointer-events: none;
-}
-
-.timeline-stack__bar {
-    display: flex;
-    align-items: flex-start;
-    width: 100%;
-    height: var(--bar-height);
-    padding: 2px 0 0;
-    border: 0;
-    background: none;
-    color: white;
-    text-align: left;
-    cursor: pointer;
-    pointer-events: auto;
-
-    &[hidden] {
-        display: none;
-    }
-
-    /* The current row is still partly visible: its bar titles that part, on top of the title column glass. */
-    &.is-current {
-        width: var(--label-width);
-    }
-
-    & + & {
-        box-shadow: inset 0 1px 0 var(--separator-line);
-    }
 }
 
 /* Horizontal position is mirrored from .timeline-container in script.js.
@@ -419,8 +365,9 @@ a:hover {
 
 .timeline {
     display: grid;
-    /* The column and row counts are set on .timeline-section by Twig (views/index.twig). */
-    grid-template-columns: max-content repeat(var(--column-count), var(--month-width));
+    /* The column and row counts are set on .timeline-section by Twig (views/index.twig).
+       The first track stays empty; the row titles sit above it in .timeline-titles. */
+    grid-template-columns: var(--label-width) repeat(var(--column-count), var(--month-width));
     grid-template-rows: repeat(var(--row-count), var(--row-height));
 
     width: max-content;
@@ -432,14 +379,22 @@ a:hover {
     padding-left: 0 !important;
 }
 
-.row-title {
-    position: sticky;
+/* Lies over the empty first track of .timeline, outside the horizontal scroller. Its width is the longest title;
+   script.js copies it to --label-width. */
+.timeline-titles {
+    position: absolute;
+    top: var(--band-height);
     left: 0;
-    z-index: 20;
+    z-index: 10;
+    display: grid;
+    grid-auto-rows: var(--row-height);
+    gap: 1px 0;
+    width: max-content;
+}
+
+.row-title {
+    position: relative;
     color: white;
-    align-items: flex-start !important;
-    padding-top: 2px;
-    padding-right: 1.5rem;
 
     /* Draws the 1px grid gap below the title. */
     &::after {
@@ -453,29 +408,35 @@ a:hover {
     }
 }
 
-/* Covers the rows area and clips the sticky glass strip to it: the strip fills the title column from the
-   bottom of the band and stack to the viewport bottom, but only where rows exist. overflow: clip, unlike clip-path, does not
-   cut the strip off from the page behind it, which backdrop-filter needs. */
-.timeline-title-glass {
+/* The glass strip sticks below the band and is cut off at the row's end by overflow: clip, so it only covers the part
+   of the row below the band. The negative margin removes the strip's height from the sticky constraint. */
+.row-title__glass {
     position: absolute;
-    inset: var(--band-height) 0 env(safe-area-inset-bottom) 0;
-    z-index: 10;
-    pointer-events: none;
+    inset: 0;
     overflow: clip;
 
     &::before {
         content: "";
-        position: sticky;
-        top: calc(var(--band-height) + var(--stack-height));
         display: block;
-        width: var(--label-width);
-        height: calc(100vh - var(--band-height) - var(--stack-height));
-        /* Cancels the strip's height for the sticky constraint, so it never gets pushed up at the end. */
-        margin-bottom: calc(-1 * (100vh - var(--band-height) - var(--stack-height)));
+        position: sticky;
+        top: var(--band-height);
+        height: var(--row-height);
+        margin-bottom: calc(-1 * var(--row-height));
         background: var(--glass-background);
         -webkit-backdrop-filter: var(--glass-backdrop-filter);
         backdrop-filter: var(--glass-backdrop-filter);
     }
+}
+
+/* Sticks below the band while its row is partly scrolled out; the row title ends it at the bottom. */
+.row-title__label {
+    position: sticky;
+    top: var(--band-height);
+    padding: 2px 1.5rem 0 0;
+}
+
+.timeline-row {
+    display: contents;
 }
 
 .cell {
@@ -502,13 +463,12 @@ a:hover {
 }
 
 .row-title.row-highlight {
-    background: white;
+    background: none;
     color: black;
 }
 
-/* The stack bar takes over the title of the current row. */
-.row-title.is-current {
-    color: transparent;
+.row-title.row-highlight .row-title__glass::before {
+    background: white;
 }
 
 .period {
@@ -543,7 +503,7 @@ body.impressum-open {
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .lightbox,
-    .timeline-title-glass::before,
+    .row-title__glass::before,
     .timeline-band.is-stuck::before {
         background: rgba(0, 0, 0, 0.55);
     }

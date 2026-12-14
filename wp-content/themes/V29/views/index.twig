@@ -128,11 +128,6 @@
                         {% endfor %}
                     </div>
                 </div>
-                <div class="timeline-stack">
-                    {% for row in rows %}
-                        <button type="button" class="timeline-stack__bar" hidden>{{ row.title }}</button>
-                    {% endfor %}
-                </div>
                 <div class="timeline-controls">
                     <button id="timeline-previous" aria-label="Einen Monat zurück">‹</button>
                     <button id="timeline-start">Start</button>
@@ -145,39 +140,42 @@
                 <div class="timeline">
 
                     {% for row in rows %}
-                        <div class="cell row-title" style="grid-row: {{ row.grid_row }}; grid-column: 1">{{ row.title }}</div>
-
-                        {% for item in row.items %}
-                            {% if item.item_type == 'media' %}
-                                {% if item.thumb %}
-                                    <div class="cell media-cell"
-                                        style="grid-row: {{ row.grid_row }}; grid-column: {{ item.col_start }} / span {{ item.span }}">
-                                        {% if item.thumb.format == 'video' %}
-                                            <video class="thumbnail" data-src="{{ item.thumb.src }}" muted loop playsinline preload="auto"
-                                                data-media="{{ item.media_json|e('html') }}"></video>
-                                        {% else %}
-                                            <img class="thumbnail" data-src="{{ item.thumb.src }}" alt="{{ item.title }}"
-                                                data-media="{{ item.media_json|e('html') }}" />
-                                        {% endif %}
-                                    </div>
-                                {% endif %}
-                            {% else %}
-                                {% set cls = item.is_period ? 'cell period' : 'cell milestone' %}
-                                {% if item.link %}
-                                <a class="{{ cls }}" href="{{ item.link.url }}" target="_blank" rel="noopener noreferrer"
-                                    style="grid-row: {{ row.grid_row }}; grid-column: {{ item.col_start }} / span {{ item.span }}"><div class="cell-content"><div class="cell-text">{{ item.body|raw }}</div><svg class="cell-arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 16 4M7 4h9v9" fill="none" stroke="currentColor" stroke-width="2"/></svg></div></a>
+                        <div class="timeline-row">
+                            {% for item in row.items %}
+                                {% if item.item_type == 'media' %}
+                                    {% if item.thumb %}
+                                        <div class="cell media-cell"
+                                            style="grid-row: {{ row.grid_row }}; grid-column: {{ item.col_start }} / span {{ item.span }}">
+                                            {% if item.thumb.format == 'video' %}
+                                                <video class="thumbnail" data-src="{{ item.thumb.src }}" muted loop playsinline preload="auto"
+                                                    data-media="{{ item.media_json|e('html') }}"></video>
+                                            {% else %}
+                                                <img class="thumbnail" data-src="{{ item.thumb.src }}" alt="{{ item.title }}"
+                                                    data-media="{{ item.media_json|e('html') }}" />
+                                            {% endif %}
+                                        </div>
+                                    {% endif %}
                                 {% else %}
-                                <div class="{{ cls }}"
-                                    style="grid-row: {{ row.grid_row }}; grid-column: {{ item.col_start }} / span {{ item.span }}">{{ item.body|raw }}</div>
+                                    {% set cls = item.is_period ? 'cell period' : 'cell milestone' %}
+                                    {% if item.link %}
+                                    <a class="{{ cls }}" href="{{ item.link.url }}" target="_blank" rel="noopener noreferrer"
+                                        style="grid-row: {{ row.grid_row }}; grid-column: {{ item.col_start }} / span {{ item.span }}"><div class="cell-content"><div class="cell-text">{{ item.body|raw }}</div><svg class="cell-arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 16 4M7 4h9v9" fill="none" stroke="currentColor" stroke-width="2"/></svg></div></a>
+                                    {% else %}
+                                    <div class="{{ cls }}"
+                                        style="grid-row: {{ row.grid_row }}; grid-column: {{ item.col_start }} / span {{ item.span }}">{{ item.body|raw }}</div>
+                                    {% endif %}
                                 {% endif %}
-                            {% endif %}
-                        {% endfor %}
-
+                            {% endfor %}
+                        </div>
                     {% endfor %}
 
                 </div>
             </div>
-            <div class="timeline-title-glass" aria-hidden="true"></div>
+            <div class="timeline-titles">
+                {% for row in rows %}
+                    <div class="row-title"><span class="row-title__glass" aria-hidden="true"></span><div class="row-title__label">{{ row.title }}</div></div>
+                {% endfor %}
+            </div>
         </section>
     </main>
 

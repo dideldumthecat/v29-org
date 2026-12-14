@@ -5,6 +5,7 @@ const timelineSection = document.querySelector(".timeline-section");
 const timelineContainer = document.querySelector(".timeline-container");
 const timelineBand = document.querySelector(".timeline-band");
 const timelineHeader = document.querySelector(".timeline-header");
+const timelineTitles = document.querySelector(".timeline-titles");
 const todayLine = document.querySelector(".today-line");
 
 const startButton = document.getElementById("timeline-start");
@@ -201,8 +202,7 @@ function getMonthWidth() {
 }
 
 function getLabelWidth() {
-    const labelEl = document.querySelector(".row-title");
-    return labelEl ? labelEl.getBoundingClientRect().width : 170;
+    return timelineTitles.getBoundingClientRect().width;
 }
 
 function getTodayPosition() {
@@ -239,11 +239,11 @@ timelineContainer.addEventListener("scroll", updateTodayLine);
 // ------------------------------
 // Breite der Titelspalte: längster Zeilentitel
 // ------------------------------
-// .timeline bemisst die Spalte per max-content; die Kopfzeile ist ein eigenes Grid und übernimmt das Maß über --label-width.
+// .timeline-titles bemisst die Spalte per max-content; Zeilen-Grid und Kopfzeile übernehmen das Maß über --label-width.
 new ResizeObserver(() => {
     timelineSection.style.setProperty("--label-width", getLabelWidth() + "px");
     updateTodayLine();
-}).observe(document.querySelector(".row-title"));
+}).observe(timelineTitles);
 
 // ------------------------------
 // Kopfzeilen mit der Timeline mitführen
@@ -256,82 +256,12 @@ timelineContainer.addEventListener("scroll", updateTimelineHeader);
 window.addEventListener("resize", updateTimelineHeader);
 
 // ------------------------------
-// Gestapelte Zeilentitel unter der Kopfzeile
+// Milchglas am Band, solange es haftet
 // ------------------------------
-// Eine Zeile ist gestapelt, sobald ihre Oberkante die Grenze Bandhöhe + Index × Balkenhöhe passiert hat.
-// Bei jedem Scroll (höchstens einmal pro Frame) werden alle Zeilen neu bewertet.
-// Das Band haftet (Milchglas, .is-stuck), sobald die Oberkante der Timeline-Section über dem Viewport liegt.
-// Hat die Unterkante des Zeilencontainers die Unterkante des vollen Stapels erreicht, wird der Stapel ausgeblendet.
-const rowTitles = [...document.querySelectorAll(".row-title")];
-const stackBars = [...document.querySelectorAll(".timeline-stack__bar")];
-const timelineStack = document.querySelector(".timeline-stack");
-
-let bandHeight = 0;
-let barHeight = 0;
-let stackUpdateQueued = false;
-
-function readStackGeometry() {
-    const style = getComputedStyle(timelineSection);
-
-    bandHeight = parseFloat(style.getPropertyValue("--band-height"));
-    barHeight = parseFloat(style.getPropertyValue("--bar-height"));
-}
-
-function getStackBoundary(index) {
-    return bandHeight + index * barHeight;
-}
-
-function updateStack() {
-    const rects = rowTitles.map((title) => title.getBoundingClientRect());
-    const timelineStuck = timelineSection.getBoundingClientRect().top < 0;
-    const timelineEnded = timelineContainer.getBoundingClientRect().bottom < getStackBoundary(rowTitles.length);
-    const stacked = rects.map((rect, index) => rect.top < getStackBoundary(index));
-    const stackedCount = stacked.filter(Boolean).length;
-
-    // Rows stack in order, so the lowest stacked row (index stackedCount - 1) is the current one while more than 1px
-    // of it is visible below its slot. Its bar then only titles that rest; CSS derives the glass height from
-    // --collapsed-count, the number of full-width bars.
-    const lowestIndex = stackedCount - 1;
-    const currentIndex = lowestIndex >= 0 && rects[lowestIndex].bottom - getStackBoundary(lowestIndex + 1) > 1 ? lowestIndex : -1;
-
-    stackBars.forEach((bar, index) => {
-        bar.hidden = !stacked[index];
-        bar.classList.toggle("is-current", index === currentIndex);
-    });
-    rowTitles.forEach((title, index) => title.classList.toggle("is-current", index === currentIndex));
-
-    timelineBand.classList.toggle("is-stuck", timelineStuck);
-    timelineStack.hidden = timelineEnded;
-    timelineSection.style.setProperty("--collapsed-count", timelineEnded ? 0 : stackedCount - (currentIndex >= 0 ? 1 : 0));
-}
-
-function requestStackUpdate() {
-    if (stackUpdateQueued) return;
-
-    stackUpdateQueued = true;
-    requestAnimationFrame(() => {
-        stackUpdateQueued = false;
-        updateStack();
-    });
-}
-
-function refreshStack() {
-    readStackGeometry();
-    updateStack();
-}
-
-window.addEventListener("scroll", requestStackUpdate, { passive: true });
-window.addEventListener("resize", refreshStack);
-window.addEventListener("load", refreshStack);
-refreshStack();
-
-stackBars.forEach((bar, index) => {
-    bar.addEventListener("click", () => {
-        const top = window.scrollY + rowTitles[index].getBoundingClientRect().top - getStackBoundary(index);
-
-        window.scrollTo({ top: Math.floor(top), behavior: "smooth" });
-    });
-});
+// Beobachtet wird eine Linie am oberen Viewport-Rand: Sie schneidet die Timeline-Section, sobald deren Oberkante darüber liegt.
+new IntersectionObserver(([entry]) => timelineBand.classList.toggle("is-stuck", entry.isIntersecting), {
+    rootMargin: "0px 0px -100% 0px"
+}).observe(timelineSection);
 
 // ------------------------------
 // Link-Pfeil: Milestone-Text auf die längste Zeile schrumpfen
@@ -438,17 +368,11 @@ window.addEventListener("load", () => {
 // ------------------------------
 // Row highlight
 // ------------------------------
-document.querySelectorAll(".row-title").forEach((title) => {
+const timelineRows = document.querySelectorAll(".timeline-row");
+
+document.querySelectorAll(".row-title").forEach((title, index) => {
     title.addEventListener("click", () => {
-        const cells = [];
-        let next = title.nextElementSibling;
-
-        while (next && !next.classList.contains("row-title")) {
-            cells.push(next);
-            next = next.nextElementSibling;
-        }
-
-        cells.forEach((cell) => cell.classList.toggle("row-highlight"));
+        [...timelineRows[index].children].forEach((cell) => cell.classList.toggle("row-highlight"));
         title.classList.toggle("row-highlight");
     });
 });
