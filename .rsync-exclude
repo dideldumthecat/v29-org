@@ -24,3 +24,4 @@ package-lock.json
 playwright.config.ts
 tests
 README.md
+node_modules
