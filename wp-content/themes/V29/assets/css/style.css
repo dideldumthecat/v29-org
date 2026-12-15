@@ -627,6 +627,43 @@ body.lightbox-open {
     margin-bottom: 0;
 }
 
+.lightbox-content h1,
+.lightbox-content h2 {
+    font-weight: 700;
+    font-size: 1.25em;
+    line-height: 1.3;
+    margin: 2em 0 0.5em;
+}
+
+.lightbox-content h3,
+.lightbox-content h4,
+.lightbox-content h5,
+.lightbox-content h6 {
+    font-weight: 700;
+    font-size: 1em;
+    margin: 1.5em 0 0.25em;
+}
+
+.lightbox-content p,
+.lightbox-content ul,
+.lightbox-content ol {
+    margin: 0 0 1em;
+}
+
+.lightbox-content ul,
+.lightbox-content ol {
+    padding-left: 1.25em;
+}
+
+.lightbox-content li + li {
+    margin-top: 0.25em;
+}
+
+.lightbox-content strong,
+.lightbox-content b {
+    font-weight: 700;
+}
+
 .lightbox-content img {
     max-width: 100%;
     height: auto;
