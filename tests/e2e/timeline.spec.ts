@@ -1714,6 +1714,37 @@ for (const [name, viewport] of [
     });
 }
 
+test.describe("Impressum ohne JavaScript", () => {
+    test.describe("ohne JavaScript", () => {
+        test.use({ javaScriptEnabled: false });
+
+        test("Footer-Link springt zum Abschnitt #impressum, der Text ist sichtbar", async ({ page, browserName }) => {
+            test.skip(browserName !== "chromium", "Nur Chromium");
+
+            await page.goto("/");
+            await page.getByRole("link", { name: "Impressum & Datenschutz" }).click();
+
+            const section = page.locator("section#impressum");
+
+            expect(new URL(page.url()).hash).toBe("#impressum");
+            await expect(section).toBeVisible();
+            await expect(section).toBeInViewport();
+            await expect(section.locator("h1, h2, h3").first()).toBeVisible();
+            expect(await section.innerText()).toContain((await page.locator("#legal-impressum").evaluate((template) => (template as HTMLTemplateElement).content.querySelector("h1, h2, h3")!.textContent))!.trim());
+        });
+    });
+
+    test("mit JavaScript erscheint der noscript-Inhalt nicht, das Impressum öffnet als Page-Slide", async ({ page, browserName }) => {
+        test.skip(browserName !== "chromium", "Nur Chromium");
+
+        await openTimeline(page);
+        await expect(page.locator("section#impressum")).toHaveCount(0);
+        await page.locator('[data-legal="impressum"]').click();
+        await expect(lightbox(page)).toBeVisible();
+        await expect(slides(page).first()).toHaveClass(/is-page/);
+    });
+});
+
 test.describe("Schriftgröße der Timeline-Texte (390 × 844)", () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
