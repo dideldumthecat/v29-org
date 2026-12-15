@@ -1,5 +1,7 @@
 import { type Page } from "@playwright/test";
-import { expect, test, rectOf, expectNear, openTimeline, lightbox, slides, activeSlideIndex, openGallery, expectActiveSlideCentered, expectActiveSlide, openSyntheticGallery, viewer, closeButton, previousArrow, nextArrow, syntheticMedia, historyState, openViewer } from "./helpers";
+import { expect, test, rectOf, expectNear, openTimeline, lightbox, slides, activeSlideIndex, openGallery, expectActiveSlideCentered, expectActiveSlide, openSyntheticGallery, viewer, closeButton, previousArrow, nextArrow, syntheticMedia, historyState, openViewer, svgImage, syntheticWide, zoomOutButton, zoomInButton, zoomDisplay } from "./helpers";
+
+declare const zoomViewer: any;
 
 test.describe("Galerie mobil: Wischen mit dem Finger", () => {
     test.skip(({ browserName }) => browserName !== "chromium", "Touch-Gesten per CDP nur in Chromium");
@@ -247,43 +249,362 @@ for (const [name, viewport] of [
             expect(unlabeled.buttonsWithoutLabel).toBe(0);
         });
 
-        test("Zoom-Button des Viewers zeigt Plus, im Zoom Minus", async ({ page }) => {
-            test.skip(!(await page.evaluate(() => matchMedia("(pointer: fine)").matches)), "kein feiner Zeiger");
-
+        test("Der Viewer hat keinen PhotoSwipe-Zoom-Button, das Schließen-Icon ist das X", async ({ page }) => {
             await openSyntheticGallery(page, syntheticMedia(1));
             await openViewer(page);
 
-            const plus = page.locator(".pswp__button--zoom .icon--magnifying-glass-plus");
-            const minus = page.locator(".pswp__button--zoom .icon--magnifying-glass-minus");
-
-            await expect(plus).toBeVisible();
-            await expect(minus).toBeHidden();
-            await page.locator(".pswp__button--zoom").click();
-            await expect(minus).toBeVisible();
-            await expect(plus).toBeHidden();
+            await expect(page.locator(".pswp__button--zoom")).toHaveCount(0);
+            expect((await page.locator(".pswp__button--close svg").evaluate((icon) => icon.outerHTML)).replace(" pswp__icn", "")).toBe(
+                await page.locator("#icon-x").evaluate((template) => (template as HTMLTemplateElement).content.firstElementChild!.outerHTML)
+            );
         });
 
-        test("Zoom-Button des Viewers erscheint bei feinem Zeiger", async ({ page }) => {
-            test.skip(!(await page.evaluate(() => matchMedia("(pointer: fine)").matches)), "kein feiner Zeiger");
-
+        test("Zoomleiste: Startanzeige ist die eingepasste Stufe, − ist dort disabled", async ({ page }) => {
             await openSyntheticGallery(page, syntheticMedia(1));
             await openViewer(page);
-            await expect(page.locator(".pswp__button--zoom")).toBeVisible();
+
+            await expect(zoomDisplay(page)).toHaveText(fittedLabel(viewport, 1600, 900));
+            await expect(zoomOutButton(page)).toBeDisabled();
+            await expect(zoomInButton(page)).toBeEnabled();
+            await expect(zoomOutButton(page)).toHaveAttribute("aria-label", "Verkleinern");
+            await expect(zoomInButton(page)).toHaveAttribute("aria-label", "Vergrößern");
+            await expect(page.locator(".pswp__zoom-status")).toHaveAttribute("aria-live", "polite");
+            await expect(page.locator(".pswp__zoom-status")).toHaveText(`Zoom ${fittedLabel(viewport, 1600, 900)}`);
+        });
+
+        test("Zoomleiste: Die Prozentanzeige ist ein Button „Einpassen“, auf der eingepassten Stufe disabled", async ({ page }) => {
+            await openSyntheticGallery(page, syntheticMedia(1));
+            await openViewer(page);
+
+            const fitted = fittedLabel(viewport, 1600, 900);
+
+            await expect(zoomDisplay(page)).toHaveJSProperty("tagName", "BUTTON");
+            await expect(zoomDisplay(page)).toHaveAttribute("title", "Einpassen");
+            await expect(zoomDisplay(page)).toBeDisabled();
+            await expect(zoomDisplay(page)).toHaveAttribute("aria-label", `Zoom ${fitted}, eingepasst`);
+
+            await zoomInButton(page).click();
+            await expect(zoomDisplay(page)).toBeEnabled();
+            await expect(zoomDisplay(page)).toHaveAttribute("aria-label", "Zoom 100 %, einpassen");
+            await expect(page.locator(".pswp__zoom-status")).toHaveText("Zoom 100 %");
+        });
+
+        test("Zoomleiste: Klick auf die Prozentzahl von 200 % führt zurück auf eingepasst", async ({ page }) => {
+            await openSyntheticGallery(page, syntheticMedia(1));
+            await openViewer(page);
+
+            for (const label of ["100 %", "200 %"]) {
+                await zoomInButton(page).click();
+                await expect(zoomDisplay(page)).toHaveText(label);
+            }
+
+            await zoomDisplay(page).click();
+            await expect(zoomDisplay(page)).toHaveText(fittedLabel(viewport, 1600, 900));
+            await expect(zoomDisplay(page)).toBeDisabled();
+            await expect(zoomOutButton(page)).toBeDisabled();
+            await expect(viewer(page)).toBeVisible();
+        });
+
+        test("Zoomleiste: Per Tastatur wandert der Fokus nach dem Einpassen auf +", async ({ page }) => {
+            await openSyntheticGallery(page, syntheticMedia(1));
+            await openViewer(page);
+
+            await page.evaluate(() => zoomViewer.currSlide.zoomTo(2, zoomViewer.getViewportCenterPoint(), 0));
+            await expect(zoomDisplay(page)).toHaveText("200 %");
+
+            await zoomDisplay(page).focus();
+            await page.keyboard.press("Enter");
+
+            await expect(zoomDisplay(page)).toHaveText(fittedLabel(viewport, 1600, 900));
+            await expect(zoomDisplay(page)).toBeDisabled();
+            await expect(zoomInButton(page)).toBeFocused();
+        });
+
+        test("Cursor auf dem Bild: eingepasst zoom-in, gezoomt zoom-out, beim Halten grabbing", async ({ page }) => {
+            await openSyntheticGallery(page, syntheticMedia(1));
+            await openViewer(page);
+
+            const cursor = () => page.locator("img.pswp__img").evaluate((image) => getComputedStyle(image).cursor);
+
+            expect(await cursor()).toBe("zoom-in");
+
+            await zoomInButton(page).click();
+            await expect(zoomDisplay(page)).toHaveText("100 %");
+            expect(await cursor()).toBe("zoom-out");
+
+            await page.mouse.move(viewport.width / 2, viewport.height / 2);
+            await page.mouse.down();
+            expect(await cursor()).toBe("grabbing");
+            // Loslassen ohne Ziehen ist ein Klick auf das gezoomte Bild und zoomt heraus.
+            await page.mouse.up();
+            await expect(zoomDisplay(page)).toHaveText(fittedLabel(viewport, 1600, 900));
+            expect(await cursor()).toBe("zoom-in");
+        });
+
+        test("Zoomleiste: + läuft eingepasst → 100 → 200 → 400 und ist dann disabled, − läuft zurück bis eingepasst", async ({ page }) => {
+            await openSyntheticGallery(page, syntheticMedia(1));
+            await openViewer(page);
+
+            const fitted = fittedLabel(viewport, 1600, 900);
+
+            for (const label of ["100 %", "200 %", "400 %"]) {
+                await zoomInButton(page).click();
+                await expect(zoomDisplay(page)).toHaveText(label);
+            }
+
+            await expect(zoomInButton(page)).toBeDisabled();
+            await expect(zoomOutButton(page)).toBeEnabled();
+
+            for (const label of ["200 %", "100 %", fitted]) {
+                await zoomOutButton(page).click();
+                await expect(zoomDisplay(page)).toHaveText(label);
+            }
+
+            await expect(zoomOutButton(page)).toBeDisabled();
+            await expect(zoomInButton(page)).toBeEnabled();
+            await expect(viewer(page)).toBeVisible();
+        });
+
+        test("Zoomleiste: Ein kleines Bild überspringt Stufen, − ist von Anfang an disabled", async ({ page }) => {
+            await openSyntheticGallery(page, [{ ...syntheticWide, src: svgImage(300, 200, "#c33"), width: 300, height: 200 }]);
+            await openViewer(page);
+
+            await expect(zoomDisplay(page)).toHaveText("100 %");
+            await expect(zoomOutButton(page)).toBeDisabled();
+
+            for (const label of ["200 %", "400 %"]) {
+                await zoomInButton(page).click();
+                await expect(zoomDisplay(page)).toHaveText(label);
+            }
+
+            await expect(zoomInButton(page)).toBeDisabled();
+
+            for (const label of ["200 %", "100 %"]) {
+                await zoomOutButton(page).click();
+                await expect(zoomDisplay(page)).toHaveText(label);
+            }
+
+            await expect(zoomOutButton(page)).toBeDisabled();
+        });
+
+        test("Kleines Bild: Klick eingepasst zoomt auf 200 %, erneuter Klick zurück auf eingepasst; Cursor zoom-in bzw. zoom-out", async ({ page }) => {
+            await openSyntheticGallery(page, [{ ...syntheticWide, src: svgImage(300, 200, "#c33"), width: 300, height: 200 }]);
+            await openViewer(page);
+
+            const image = page.locator("img.pswp__img");
+            const cursor = () => image.evaluate((element) => getComputedStyle(element).cursor);
+
+            await expect(zoomDisplay(page)).toHaveText("100 %");
+            expect(await cursor()).toBe("zoom-in");
+
+            await image.click();
+            await expect(zoomDisplay(page)).toHaveText("200 %");
+            expect(await cursor()).toBe("zoom-out");
+
+            await image.click();
+            await expect(zoomDisplay(page)).toHaveText("100 %");
+            expect(await cursor()).toBe("zoom-in");
+        });
+
+        test("Zoomleiste: Die Anzeige folgt Bild-Klick-Zoom und Mausrad", async ({ page }) => {
+            await openSyntheticGallery(page, syntheticMedia(1));
+            await openViewer(page);
+
+            await page.locator("img.pswp__img").click();
+            await expect(zoomDisplay(page)).toHaveText("100 %");
+
+            await page.locator("img.pswp__img").click();
+            await expect(zoomDisplay(page)).toHaveText(fittedLabel(viewport, 1600, 900));
+
+            await wheelIn(page, viewport);
+            await expect(zoomDisplay(page)).toHaveText(`${await renderedZoomPercent(page)} %`);
+        });
+
+        test("Zoomleiste: Zwischen zwei Stufen springen + und − zur nächsten Stufe ihrer Richtung", async ({ page }) => {
+            await openSyntheticGallery(page, syntheticMedia(1));
+            await openViewer(page);
+
+            await page.locator("img.pswp__img").click();
+            await expect(zoomDisplay(page)).toHaveText("100 %");
+            await wheelIn(page, viewport);
+            await expect.poll(() => renderedZoomPercent(page), { message: "Mausrad lässt den Zoom zwischen 100 und 200 %" }).toBeGreaterThan(101);
+            expect(await renderedZoomPercent(page)).toBeLessThan(199);
+
+            await zoomInButton(page).click();
+            await expect(zoomDisplay(page)).toHaveText("200 %");
+
+            await wheelIn(page, viewport);
+            await expect.poll(() => renderedZoomPercent(page), { message: "Mausrad zoomt über 200 %" }).toBeGreaterThan(201);
+            await expect(zoomInButton(page)).toBeEnabled();
+
+            await zoomOutButton(page).click();
+            await expect(zoomDisplay(page)).toHaveText("200 %");
+
+            await wheelOut(page, viewport);
+            await expect.poll(() => renderedZoomPercent(page), { message: "Mausrad zoomt unter 200 %" }).toBeLessThan(199);
+            expect(await renderedZoomPercent(page)).toBeGreaterThan(101);
+
+            await zoomOutButton(page).click();
+            await expect(zoomDisplay(page)).toHaveText("100 %");
+        });
+
+        test("Zoomleiste: Per Tastatur wandert der Fokus auf den anderen Button, wenn + bzw. − disabled wird", async ({ page }) => {
+            await openSyntheticGallery(page, syntheticMedia(1));
+            await openViewer(page);
+
+            await zoomInButton(page).focus();
+
+            for (const label of ["100 %", "200 %", "400 %"]) {
+                await page.keyboard.press("Enter");
+                await expect(zoomDisplay(page)).toHaveText(label);
+            }
+
+            await expect(zoomInButton(page)).toBeDisabled();
+            await expect(zoomOutButton(page)).toBeFocused();
+
+            for (const label of ["200 %", "100 %", fittedLabel(viewport, 1600, 900)]) {
+                await page.keyboard.press("Enter");
+                await expect(zoomDisplay(page)).toHaveText(label);
+            }
+
+            await expect(zoomOutButton(page)).toBeDisabled();
+            await expect(zoomInButton(page)).toBeFocused();
+        });
+
+        test("Zoomleiste: Lag der Fokus nicht auf dem Button, der disabled wird, bleibt er dort", async ({ page }) => {
+            await openSyntheticGallery(page, syntheticMedia(1));
+            await openViewer(page);
+
+            await page.evaluate(() => zoomViewer.currSlide.zoomTo(4, zoomViewer.getViewportCenterPoint(), 0));
+            await expect(zoomDisplay(page)).toHaveText("400 %");
+            await expect(zoomInButton(page)).toBeDisabled();
+            await expect(zoomOutButton(page)).not.toBeFocused();
+        });
+
+        test("Zoomleiste: Alle Buttons gleich hoch und mit gleicher Oberkante, Anzeige und Trenner liegen links vom Schließen-Button", async ({ page }) => {
+            await openSyntheticGallery(page, syntheticMedia(1));
+            await openViewer(page);
+
+            const closeRect = await rectOf(page.locator(".pswp__button--close"));
+            const out = await rectOf(zoomOutButton(page));
+            const display = await rectOf(zoomDisplay(page));
+            const into = await rectOf(zoomInButton(page));
+            const divider = await rectOf(page.locator(".pswp__zoom-divider"));
+
+            for (const [name, rect] of [["−", out], ["Anzeige", display], ["+", into]] as const) {
+                expectNear(rect.height, closeRect.height, 0.5, `Höhe ${name}`);
+                expectNear(rect.top, closeRect.top, 0.5, `Oberkante ${name}`);
+            }
+
+            expect(out.right).toBeLessThanOrEqual(display.left + 0.5);
+            expect(display.right).toBeLessThanOrEqual(into.left + 0.5);
+            expect(into.right).toBeLessThanOrEqual(divider.left + 0.5);
+            expect(divider.right).toBeLessThanOrEqual(closeRect.left + 0.5);
+            expect(divider.width).toBeGreaterThan(0);
+            expect(divider.height).toBeGreaterThan(0);
+        });
+
+        test("Klick auf den Hintergrund schließt nur den Viewer, danach schließt Zurück die Galerie", async ({ page }) => {
+            await page.goto("/?previous");
+            await page.goto("/");
+            await openSyntheticGallery(page, syntheticMedia(2));
+            await openViewer(page);
+
+            // Ein Klick neben dem Bild; die Ecke liegt außerhalb des Bildes, das im Querformat nur die Mitte füllt.
+            await viewer(page).click({ position: { x: 5, y: viewport.height - 5 } });
+            await expect(viewer(page)).toHaveCount(0);
+            await expect(lightbox(page)).toBeVisible();
+            await expect.poll(() => historyState(page), { message: "Zoom-Eintrag ist weg" }).toEqual({ v29Lightbox: true });
+
+            await page.goBack();
+            await expect(lightbox(page)).toBeHidden();
+            await expect.poll(() => historyState(page)).toBeNull();
+            expect(page.url()).not.toContain("?previous");
+
+            await page.goBack();
+            expect(page.url()).toContain("?previous");
+        });
+
+        test("Klick auf das Bild schließt den Viewer nicht", async ({ page }) => {
+            await openSyntheticGallery(page, syntheticMedia(1));
+            await openViewer(page);
+
+            await page.locator("img.pswp__img").click();
+            await expect(viewer(page)).toBeVisible();
         });
     });
 }
 
-test.describe("Galerie: Zoom-Button auf Touch-Geräten", () => {
+const wheelIn = async (page: Page, viewport: { width: number; height: number }) => {
+    await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    await page.mouse.wheel(0, -150);
+};
+const wheelOut = async (page: Page, viewport: { width: number; height: number }) => {
+    await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    await page.mouse.wheel(0, 150);
+};
+// Der gerenderte Zoom in Prozent der Originalgröße (Bildbreite 1600 px).
+const renderedZoomPercent = (page: Page) => page.evaluate(() => Math.round(((document.querySelector(".pswp__img") as HTMLImageElement).getBoundingClientRect().width / 1600) * 100));
+
+// Die eingepasste Stufe ist die Größe, bei der das Bild in den Viewport passt, höchstens 100 %.
+const fittedLabel = (viewport: { width: number; height: number }, width: number, height: number) => `${Math.round(Math.min(1, viewport.width / width, viewport.height / height) * 100)} %`;
+
+test.describe("Galerie: Zoom-Viewer auf Touch-Geräten", () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-    test("Der Zoom-Button des Viewers ist ausgeblendet", async ({ page, browserName }) => {
+    test("Tap auf den Hintergrund schließt nur den Viewer, Tap auf das Bild nicht; Zurück schließt dann die Galerie", async ({ page, browserName }) => {
         test.skip(browserName === "firefox", "Firefox kennt isMobile nicht");
 
-        await openSyntheticGallery(page, syntheticMedia(1));
-        expect(await page.evaluate(() => matchMedia("(pointer: fine)").matches)).toBe(false);
+        await page.goto("/?previous");
+        await page.goto("/");
+        await openSyntheticGallery(page, [{ ...syntheticWide, src: svgImage(900, 1200, "#33c"), width: 900, height: 1200 }]);
 
         await page.locator(".lightbox-item.is-active .lightbox-media img").tap();
         await expect(viewer(page)).toBeVisible();
-        await expect(page.locator(".pswp__button--zoom")).toBeHidden();
+        await expect(page.locator("img.pswp__img")).toBeVisible();
+
+        await page.locator("img.pswp__img").tap();
+        await expect(viewer(page)).toBeVisible();
+        // Taps in quick succession count as a double tap, which zooms.
+        await page.waitForTimeout(500);
+
+        await viewer(page).tap({ position: { x: 5, y: 40 } });
+        await expect(viewer(page)).toHaveCount(0);
+        await expect(lightbox(page)).toBeVisible();
+        await expect.poll(() => historyState(page)).toEqual({ v29Lightbox: true });
+
+        await page.goBack();
+        await expect(lightbox(page)).toBeHidden();
+        await page.goBack();
+        expect(page.url()).toContain("?previous");
+    });
+});
+
+test.describe("Galerie: Zoomleiste und Schließen-Button auf Touch-Geräten", () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    test("Tap auf +, − und × löst den Hintergrund-Tap nicht zusätzlich aus", async ({ page, browserName }) => {
+        test.skip(browserName === "firefox", "Firefox kennt isMobile nicht");
+
+        await openSyntheticGallery(page, syntheticMedia(1));
+        await page.locator(".lightbox-item.is-active .lightbox-media img").tap();
+        await expect(viewer(page)).toBeVisible();
+        await expect(page.locator("img.pswp__img")).toBeVisible();
+
+        const fitted = fittedLabel({ width: 390, height: 844 }, 1600, 900);
+
+        await zoomInButton(page).tap();
+        await expect(zoomDisplay(page)).toHaveText("100 %");
+        await expect(viewer(page)).toBeVisible();
+
+        await zoomOutButton(page).tap();
+        await expect(zoomDisplay(page)).toHaveText(fitted);
+        await expect(viewer(page)).toBeVisible();
+        expect(await historyState(page)).toEqual({ v29Lightbox: true, v29Zoom: true });
+
+        await page.locator(".pswp__button--close").tap();
+        await expect(viewer(page)).toHaveCount(0);
+        await expect(lightbox(page)).toBeVisible();
+        await expect.poll(() => historyState(page), { message: "genau ein Verlaufsschritt zurück" }).toEqual({ v29Lightbox: true });
     });
 });

@@ -304,6 +304,109 @@ function loadPhotoSwipe() {
 
 let zoomViewerLoading = false;
 
+// Zoom levels the buttons step through. 1 is one image pixel per CSS pixel; the viewer reports its levels in the same unit.
+const zoomSteps = [1, 2, 4];
+
+// The fitted level followed by the steps above it.
+const zoomLevelsFrom = (fitted) => [fitted, ...zoomSteps.filter((step) => step > fitted)];
+
+// The next level in a direction (1 or -1) among the fitted level and the steps above it, or undefined at the end.
+// The margin keeps a level that only rounds to a step from counting as lying beside it.
+function adjacentZoomLevel(slide, direction) {
+    const levels = zoomLevelsFrom(slide.zoomLevels.initial);
+    const current = slide.currZoomLevel;
+
+    return direction > 0 ? levels.find((level) => level > current + 0.005) : levels.findLast((level) => level < current - 0.005);
+}
+
+// Zoom out and in buttons around a percentage button that returns to the fitted level, in the viewer's top bar, with a
+// divider before the close button. A visually hidden live region announces the level, since the button's label changes with it.
+function registerZoomControls(viewer) {
+    let zoomOut;
+    let zoomIn;
+    let display;
+    let status;
+
+    const update = () => {
+        const slide = viewer.currSlide;
+
+        if (!slide || !display || !status) return;
+
+        const focused = document.activeElement;
+        const percent = Math.round(slide.currZoomLevel * 100) + " %";
+
+        display.textContent = percent;
+        zoomOut.disabled = !adjacentZoomLevel(slide, -1);
+        display.disabled = zoomOut.disabled;
+        zoomIn.disabled = !adjacentZoomLevel(slide, 1);
+        display.setAttribute("aria-label", `Zoom ${percent}, ${display.disabled ? "eingepasst" : "einpassen"}`);
+        status.textContent = `Zoom ${percent}`;
+
+        // A disabled button drops the focus; it moves to the opposite button so keyboard use can go on.
+        if (focused === zoomIn && zoomIn.disabled) zoomOut.focus();
+        else if ((focused === zoomOut || focused === display) && display.disabled) zoomIn.focus();
+    };
+
+    const step = (direction) => {
+        const slide = viewer.currSlide;
+        const level = adjacentZoomLevel(slide, direction);
+
+        if (level) slide.zoomTo(level, viewer.getViewportCenterPoint(), viewer.options.zoomAnimationDuration);
+    };
+
+    viewer.on("uiRegister", () => {
+        viewer.ui.registerElement({
+            name: "zoom-out",
+            order: 11,
+            isButton: true,
+            ariaLabel: "Verkleinern",
+            onInit(button) {
+                zoomOut = button;
+                button.replaceChildren(cloneIcon("minus"));
+            },
+            onClick: () => step(-1)
+        });
+        viewer.ui.registerElement({
+            name: "zoom-display",
+            className: "pswp__zoom-display",
+            order: 12,
+            isButton: true,
+            title: "Einpassen",
+            onInit(button) {
+                display = button;
+            },
+            onClick() {
+                const slide = viewer.currSlide;
+
+                slide.zoomTo(slide.zoomLevels.initial, viewer.getViewportCenterPoint(), viewer.options.zoomAnimationDuration);
+            }
+        });
+        viewer.ui.registerElement({
+            name: "zoom-in",
+            order: 13,
+            isButton: true,
+            ariaLabel: "Vergrößern",
+            onInit(button) {
+                zoomIn = button;
+                button.replaceChildren(cloneIcon("plus"));
+            },
+            onClick: () => step(1)
+        });
+        viewer.ui.registerElement({ name: "zoom-divider", order: 14 });
+        viewer.ui.registerElement({
+            name: "zoom-status",
+            className: "pswp__zoom-status sr-only",
+            order: 15,
+            onInit(element) {
+                status = element;
+                element.setAttribute("aria-live", "polite");
+                viewer.on("zoomPanUpdate", update);
+                update();
+            }
+        });
+    });
+}
+
 async function openZoomViewer(media, image) {
     const width = media.width || image.naturalWidth;
     const height = media.height || image.naturalHeight;
@@ -323,36 +426,37 @@ async function openZoomViewer(media, image) {
             dataSource: [{ src: media.src, width, height }],
             bgOpacity: 1,
             initialZoomLevel: "fit",
-            secondaryZoomLevel: 1,
-            maxZoomLevel: 2,
+            // The level a click on the fitted image zooms to; without a step above the fitted level it equals it, and clicking does nothing.
+            secondaryZoomLevel: (zoomLevel) => zoomLevelsFrom(zoomLevel.initial)[1] ?? zoomLevel.initial,
+            maxZoomLevel: 4,
             pinchToClose: false,
             closeOnVerticalDrag: false,
             wheelToZoom: true,
             imageClickAction: "zoom",
-            bgClickAction: false,
-            tapAction: false,
+            zoom: false,
+            bgClickAction: "close",
+            // A touch tap never reaches bgClickAction; it arrives here whether it lands on the image or beside it.
+            tapAction(point, event) {
+                if (!event.target.classList.contains("pswp__img")) this.close();
+            },
             showHideAnimationType: reducedMotionQuery.matches ? "none" : "fade",
             closeTitle: "Schließen",
-            zoomTitle: "Zoomen",
             errorMsg: "Das Bild konnte nicht geladen werden"
         });
-        // Closing by the button or Escape steps back out of the viewer's entry, like closeLightbox does for the lightbox's.
+        // Closing by the button, Escape or the background steps back out of the viewer's entry, like closeLightbox does for the lightbox's.
         zoomViewer.on("close", () => {
             if (history.state?.v29Zoom) history.back();
         });
         zoomViewer.on("destroy", () => {
             zoomViewer = null;
         });
+        registerZoomControls(zoomViewer);
         zoomViewer.init();
-        // The viewer's own button icons give way to ours; pswp__icn keeps their position.
-        for (const [selector, names] of [[".pswp__button--close", ["x"]], [".pswp__button--zoom", ["magnifying-glass-plus", "magnifying-glass-minus"]]]) {
-            zoomViewer.element.querySelector(selector).replaceChildren(...names.map((name) => {
-                const icon = cloneIcon(name);
-                icon.classList.add("pswp__icn", "icon--" + name);
+        // The viewer's own close icon gives way to ours; pswp__icn keeps its position.
+        const icon = cloneIcon("x");
 
-                return icon;
-            }));
-        }
+        icon.classList.add("pswp__icn");
+        zoomViewer.element.querySelector(".pswp__button--close").replaceChildren(icon);
     } catch (error) {
         console.error(error);
     } finally {

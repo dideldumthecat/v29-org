@@ -821,20 +821,94 @@ body.lightbox-open {
     height: 24px;
 }
 
-.pswp .pswp__button--zoom .pswp__icn {
-    top: 18px;
-    left: 13px;
-    width: 24px;
+/* Zoom out and in buttons, the percentage and a divider sit left of the close button, with its height and top edge.
+   The shadow keeps all of them legible over bright images. */
+.pswp .pswp__button--zoom-out,
+.pswp .pswp__button--zoom-in,
+.pswp .pswp__zoom-display,
+.pswp .pswp__zoom-divider {
+    height: 44px;
+    margin: calc(env(safe-area-inset-top) + 8px) 0 0;
+    color: white;
+}
+
+.pswp .pswp__button--zoom-out,
+.pswp .pswp__button--zoom-in {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    -webkit-tap-highlight-color: transparent;
+
+    &:not(:disabled) {
+        opacity: 1;
+    }
+
+    &:focus-visible {
+        outline: 2px solid white;
+        outline-offset: -4px;
+    }
+
+    .icon {
+        width: 24px;
+        height: 24px;
+    }
+}
+
+.pswp .pswp__zoom-display {
+    min-width: 5ch;
+    width: auto;
+    padding: 0;
+    font: inherit;
+    line-height: 44px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+
+    &:not(:disabled) {
+        opacity: 1;
+    }
+
+    /* On the fitted level the button only reads out the percentage, so it stays as legible as the others. */
+    &:disabled {
+        opacity: 1;
+        cursor: default;
+    }
+
+    &:focus-visible {
+        outline: 2px solid white;
+        outline-offset: -4px;
+    }
+}
+
+/* PhotoSwipe shows zoom-out on every image that cannot zoom in; those get the normal cursor. */
+.pswp .pswp__img {
+    cursor: auto;
+}
+
+/* Zoomed in, a click zooms out. The cursor only turns into the grabbing hand while the image is held. */
+.pswp.pswp--click-to-zoom.pswp--zoomed-in .pswp__img {
+    cursor: zoom-out;
+
+    &:active {
+        cursor: grabbing;
+    }
+}
+
+.pswp .pswp__zoom-divider {
+    width: 1px;
     height: 24px;
+    margin-block-start: calc(env(safe-area-inset-top) + 18px);
+    margin-inline: 4px;
+    background: rgba(255, 255, 255, 0.6);
 }
 
-.pswp .pswp__button--zoom .icon--magnifying-glass-minus,
-.pswp--zoomed-in .pswp__button--zoom .icon--magnifying-glass-plus {
-    display: none;
-}
-
-.pswp--zoomed-in .pswp__button--zoom .icon--magnifying-glass-minus {
-    display: block;
+.pswp .pswp__button--close,
+.pswp .pswp__button--zoom-out,
+.pswp .pswp__button--zoom-in,
+.pswp .pswp__zoom-display,
+.pswp .pswp__zoom-divider {
+    filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 5px rgba(0, 0, 0, 0.6));
 }
 
 .pswp .pswp__top-bar {
@@ -842,15 +916,13 @@ body.lightbox-open {
     box-sizing: border-box;
 }
 
-.pswp .pswp__icn-shadow {
-    display: none;
+/* The spinner sits in the top left corner and would swallow a tap on the background there. */
+.pswp .pswp__preloader {
+    pointer-events: none;
 }
 
-/* The pointer of a touch device can't use the viewer's zoom button; double tap and pinch do the job there. */
-@media not (pointer: fine) {
-    .pswp .pswp__button--zoom {
-        display: none !important;
-    }
+.pswp .pswp__icn-shadow {
+    display: none;
 }
 
 .lightbox-arrow {

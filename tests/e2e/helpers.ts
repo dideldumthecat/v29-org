@@ -277,6 +277,9 @@ export const syntheticWide = { format: "image", src: svgImage(1600, 900, "#c33")
 // Galerie: Zoom-Viewer, Schließen-Button, Pfeile
 // ---------------------------------------------------------------------------------------------------------
 export const viewer = (page: Page) => page.locator(".pswp");
+export const zoomOutButton = (page: Page) => page.locator(".pswp__button--zoom-out");
+export const zoomInButton = (page: Page) => page.locator(".pswp__button--zoom-in");
+export const zoomDisplay = (page: Page) => page.locator(".pswp__zoom-display");
 export const closeButton = (page: Page) => page.locator("#lightbox-close");
 export const previousArrow = (page: Page) => page.locator("#lightbox-previous");
 export const nextArrow = (page: Page) => page.locator("#lightbox-next");
