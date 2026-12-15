@@ -197,6 +197,14 @@
         <div class="lightbox-track" id="lightbox-track"></div>
     </div>
     <div class="lightbox-segments" id="lightbox-segments" aria-hidden="true" hidden></div>
+    {# Like the segment bar, these sit outside .lightbox: its backdrop filter would make fixed children scroll along. #}
+    <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Schließen" hidden>
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M24 10l-2-2-6 6-6-6-2 2 6 6-6 6 2 2 6-6 6 6 2-2-6-6z" fill="currentColor"/></svg>
+    </button>
+    <div class="lightbox-arrows" id="lightbox-arrows" hidden>
+        <button type="button" class="lightbox-arrow lightbox-arrow--previous" id="lightbox-previous" aria-label="Vorheriges Bild"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M20 7l-9 9 9 9" fill="none" stroke="currentColor" stroke-width="2.8"/></svg></button>
+        <button type="button" class="lightbox-arrow lightbox-arrow--next" id="lightbox-next" aria-label="Nächstes Bild"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M12 7l9 9-9 9" fill="none" stroke="currentColor" stroke-width="2.8"/></svg></button>
+    </div>
 
     {# The legal texts stay inert here; script.js builds a page slide from a template when its link or hash is used. #}
     <template id="legal-impressum" data-title="Impressum">{{ impressum_content|raw }}</template>

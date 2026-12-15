@@ -17,6 +17,10 @@ const nextMonthButton = document.getElementById("timeline-next");
 const lightbox = document.getElementById("lightbox");
 const track = document.getElementById("lightbox-track");
 const segments = document.getElementById("lightbox-segments");
+const closeButton = document.getElementById("lightbox-close");
+const arrows = document.getElementById("lightbox-arrows");
+const previousSlideButton = document.getElementById("lightbox-previous");
+const nextSlideButton = document.getElementById("lightbox-next");
 
 let mediaList = [];
 let activeIndex = 0;
@@ -46,6 +50,14 @@ function loadEmbed(item) {
 function showActive(index) {
     segments.querySelectorAll(".lightbox-segment").forEach((segment, i) => segment.classList.toggle("is-active", i === index));
     track.querySelectorAll(".lightbox-item").forEach((item, i) => item.classList.toggle("is-active", i === index));
+    previousSlideButton.style.visibility = index > 0 ? "" : "hidden";
+    nextSlideButton.style.visibility = index < mediaList.length - 1 ? "" : "hidden";
+}
+
+function goToSlide(index) {
+    activeIndex = index;
+    centerActive();
+    updateActiveMedia();
 }
 
 // The settled state (activeIndex) changes once the snap has come to rest; it drives what must not start mid-swipe.
@@ -89,6 +101,8 @@ function renderCarousel() {
         ...mediaList.map(() => Object.assign(document.createElement("span"), { className: "lightbox-segment" }))
     );
     segments.hidden = mediaList.length < 2;
+    arrows.hidden = mediaList.length < 2;
+    arrows.style.setProperty("--segment-count", mediaList.length);
 
     mediaList.forEach((media, i) => {
         const item = document.createElement("div");
@@ -100,11 +114,7 @@ function renderCarousel() {
             item.addEventListener("click", (e) => {
                 e.stopPropagation();
 
-                if (i !== activeIndex) {
-                    activeIndex = i;
-                    centerActive();
-                    updateActiveMedia();
-                }
+                if (i !== activeIndex) goToSlide(i);
             });
             track.appendChild(item);
             return;
@@ -129,6 +139,7 @@ function renderCarousel() {
         } else {
             el = document.createElement("img");
             el.src = media.src;
+            mediaWrapper.classList.add("is-zoomable");
         }
 
         // With known dimensions the slide has its final size before the file loads, so nothing moves afterwards.
@@ -161,12 +172,10 @@ function renderCarousel() {
         item.addEventListener("click", (e) => {
             e.stopPropagation();
 
-            if (i === activeIndex) {
-                closeLightbox();
-            } else {
-                activeIndex = i;
-                centerActive();
-                updateActiveMedia();
+            if (i !== activeIndex) {
+                goToSlide(i);
+            } else if (media.format !== "video" && e.target.closest(".lightbox-media")) {
+                openZoomViewer(media, el);
             }
         });
 
@@ -211,13 +220,17 @@ function openLightbox(mediaData, hash) {
     if (!isLightboxOpen()) history.pushState({ v29Lightbox: true }, "", hash ? "#" + hash : undefined);
 
     lightbox.style.display = "flex";
+    closeButton.hidden = false;
     lightbox.scrollTop = 0;
     document.body.classList.add("lightbox-open");
 }
 
 function hideLightbox() {
+    zoomViewer?.destroy();
     lightbox.style.display = "none";
     segments.hidden = true;
+    arrows.hidden = true;
+    closeButton.hidden = true;
     document.body.classList.remove("lightbox-open");
 }
 
@@ -229,13 +242,107 @@ function closeLightbox() {
     history.state?.v29Lightbox ? history.back() : hideLightbox();
 }
 
+// The zoom viewer (PhotoSwipe) has its own history entry on top of the lightbox's, so back closes only the viewer.
+// A forward step onto the entry of a closed viewer steps back out again.
 window.addEventListener("popstate", () => {
-    if (isLightboxOpen()) hideLightbox();
+    if (history.state?.v29Zoom) {
+        if (!zoomViewer) history.back();
+    } else if (history.state?.v29Lightbox) {
+        zoomViewer?.close();
+    } else if (isLightboxOpen()) {
+        hideLightbox();
+    }
 });
 
 document.addEventListener("keydown", (event) => {
+    if (zoomViewer) return;
+
     if (event.key === "Escape") closeLightbox();
+
+    if (!isLightboxOpen()) return;
+
+    if (event.key === "ArrowLeft" && activeIndex > 0) goToSlide(activeIndex - 1);
+    if (event.key === "ArrowRight" && activeIndex < mediaList.length - 1) goToSlide(activeIndex + 1);
 });
+
+closeButton.addEventListener("click", closeLightbox);
+previousSlideButton.addEventListener("click", () => activeIndex > 0 && goToSlide(activeIndex - 1));
+nextSlideButton.addEventListener("click", () => activeIndex < mediaList.length - 1 && goToSlide(activeIndex + 1));
+
+// ------------------------------
+// Zoom viewer
+// ------------------------------
+const photoSwipeUrl = "/wp-content/themes/V29/assets/vendor/photoswipe/";
+
+let zoomViewer = null;
+let photoSwipePromise;
+
+// The first call loads script and stylesheet; later calls reuse them.
+function loadPhotoSwipe() {
+    photoSwipePromise ||= Promise.all([
+        import(photoSwipeUrl + "photoswipe.esm.min.js"),
+        new Promise((resolve, reject) => {
+            const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: photoSwipeUrl + "photoswipe.css" });
+            link.onload = resolve;
+            link.onerror = reject;
+            document.head.appendChild(link);
+        })
+    ]).then(([module]) => module.default, (error) => {
+        photoSwipePromise = null;
+        throw error;
+    });
+
+    return photoSwipePromise;
+}
+
+let zoomViewerLoading = false;
+
+async function openZoomViewer(media, image) {
+    const width = media.width || image.naturalWidth;
+    const height = media.height || image.naturalHeight;
+
+    if (zoomViewer || zoomViewerLoading || !width || !height) return;
+
+    zoomViewerLoading = true;
+
+    try {
+        const PhotoSwipe = await loadPhotoSwipe();
+
+        if (!isLightboxOpen()) return;
+
+        history.pushState({ v29Lightbox: true, v29Zoom: true }, "");
+
+        zoomViewer = new PhotoSwipe({
+            dataSource: [{ src: media.src, width, height }],
+            bgOpacity: 1,
+            initialZoomLevel: "fit",
+            secondaryZoomLevel: 1,
+            maxZoomLevel: 2,
+            pinchToClose: false,
+            closeOnVerticalDrag: false,
+            wheelToZoom: true,
+            imageClickAction: "zoom",
+            bgClickAction: false,
+            tapAction: false,
+            showHideAnimationType: reducedMotionQuery.matches ? "none" : "fade",
+            closeTitle: "Schließen",
+            zoomTitle: "Zoomen",
+            errorMsg: "Das Bild konnte nicht geladen werden"
+        });
+        // Closing by the button or Escape steps back out of the viewer's entry, like closeLightbox does for the lightbox's.
+        zoomViewer.on("close", () => {
+            if (history.state?.v29Zoom) history.back();
+        });
+        zoomViewer.on("destroy", () => {
+            zoomViewer = null;
+        });
+        zoomViewer.init();
+    } catch (error) {
+        console.error(error);
+    } finally {
+        zoomViewerLoading = false;
+    }
+}
 
 // A reload keeps the entry's state although the lightbox is gone.
 if (history.state?.v29Lightbox) history.replaceState(null, "");
@@ -287,7 +394,28 @@ document.querySelectorAll(".thumbnail").forEach((el) => {
     });
 });
 
-lightbox.addEventListener("click", closeLightbox);
+// A pinch ends in a click on whatever lies under the fingers, so a gesture with more than one pointer, or a click while
+// the page is pinched in, doesn't close the lightbox.
+let activePointers = 0;
+let multiTouchGesture = false;
+
+lightbox.addEventListener("pointerdown", () => {
+    if (activePointers === 0) multiTouchGesture = false;
+    if (++activePointers > 1) multiTouchGesture = true;
+});
+
+["pointerup", "pointercancel"].forEach((type) => {
+    lightbox.addEventListener(type, () => {
+        activePointers = Math.max(0, activePointers - 1);
+    });
+});
+
+lightbox.addEventListener("click", () => {
+    const discard = multiTouchGesture || (window.visualViewport?.scale ?? 1) > 1.01;
+
+    if (activePointers === 0) multiTouchGesture = false;
+    if (!discard) closeLightbox();
+});
 
 // ------------------------------
 // Hilfsfunktionen

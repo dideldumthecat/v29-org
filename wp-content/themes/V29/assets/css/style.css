@@ -553,6 +553,8 @@ a:hover {
     align-items: flex-start;
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* No native pinch zoom here; the zoom viewer does that. */
+    touch-action: pan-x pan-y;
     background: rgba(0, 0, 0, 0.2);
     -webkit-backdrop-filter: blur(40px) saturate(60%);
     backdrop-filter: blur(40px) saturate(60%);
@@ -700,9 +702,31 @@ body.lightbox-open {
 }
 
 .lightbox-media {
+    position: relative;
     display: flex;
     justify-content: center;
     align-items: center;
+}
+
+.lightbox-item.is-active .lightbox-media img {
+    cursor: zoom-in;
+}
+
+.lightbox-item.is-active .lightbox-media video {
+    cursor: default;
+}
+
+/* Hint that a tap on the active image opens the zoom viewer; the tap itself lands on the image. */
+.lightbox-item.is-active .lightbox-media.is-zoomable::after {
+    content: "";
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23fff' d='M17.426 19.926a6 6 0 1 1 1.5-1.5L23 22.5 21.5 24l-4.074-4.074z'/%3E%3C/svg%3E") center / 100% no-repeat;
+    pointer-events: none;
 }
 
 .lightbox-media img,
@@ -739,6 +763,112 @@ body.lightbox-open {
 
     &.is-active {
         background: #000;
+    }
+}
+
+/* Fixed to the viewport above the lightbox, like the segment bar. The close button of the zoom viewer takes the same
+   position, size and look. */
+.lightbox-close,
+.pswp .pswp__button--close {
+    position: fixed;
+    top: calc(env(safe-area-inset-top) + 8px);
+    right: calc(env(safe-area-inset-right) + 8px);
+    z-index: 3501;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: white;
+    opacity: 1;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    &[hidden] {
+        display: none;
+    }
+
+    &:focus-visible {
+        outline: 2px solid white;
+        outline-offset: -4px;
+    }
+}
+
+.pswp .pswp__button--close .pswp__icn {
+    position: static;
+}
+
+.pswp .pswp__top-bar {
+    padding-right: calc(env(safe-area-inset-right) + 52px);
+    box-sizing: border-box;
+}
+
+.pswp .pswp__icn-shadow {
+    display: none;
+}
+
+/* The pointer of a touch device can't use the viewer's zoom button; double tap and pinch do the job there. */
+@media not (pointer: fine) {
+    .pswp .pswp__button--zoom {
+        display: none !important;
+    }
+}
+
+.lightbox-arrow {
+    position: fixed;
+    z-index: 3501;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: white;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transform: translateY(-50%);
+    -webkit-tap-highlight-color: transparent;
+
+    &:focus-visible {
+        outline: 2px solid white;
+        outline-offset: -4px;
+    }
+}
+
+.lightbox-arrows[hidden] {
+    display: none;
+}
+
+.lightbox-arrow--previous {
+    left: calc(env(safe-area-inset-left) + 8px);
+}
+
+.lightbox-arrow--next {
+    right: calc(env(safe-area-inset-right) + 8px);
+}
+
+/* On mobile the arrows share the segment bar's row, one at each end of the bar, which is --segment-count segments of
+   22px with 3px between them. */
+@media (max-width: 800px), (orientation: landscape) and (max-height: 500px) {
+    .lightbox-arrow {
+        top: auto;
+        bottom: calc(var(--segments-bottom) - 20px);
+        transform: none;
+    }
+
+    .lightbox-arrow--previous {
+        left: auto;
+        right: calc(50% + (var(--segment-count) * 25px - 3px) / 2);
+    }
+
+    .lightbox-arrow--next {
+        right: auto;
+        left: calc(50% + (var(--segment-count) * 25px - 3px) / 2);
     }
 }
 
@@ -1038,7 +1168,8 @@ a.cell[href^="http"] {
 
     .lightbox-caption {
         width: auto;
-        max-height: var(--available-height);
+        align-self: center;
+        max-height: calc(var(--available-height) - 2 * 44px);
         margin-top: 0;
     }
 }
