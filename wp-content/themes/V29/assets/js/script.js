@@ -22,6 +22,8 @@ const arrows = document.getElementById("lightbox-arrows");
 const previousSlideButton = document.getElementById("lightbox-previous");
 const nextSlideButton = document.getElementById("lightbox-next");
 
+const cloneIcon = (name) => document.getElementById("icon-" + name).content.firstElementChild.cloneNode(true);
+
 let mediaList = [];
 let activeIndex = 0;
 
@@ -140,6 +142,11 @@ function renderCarousel() {
             el = document.createElement("img");
             el.src = media.src;
             mediaWrapper.classList.add("is-zoomable");
+
+            const zoomHint = document.createElement("span");
+            zoomHint.className = "lightbox-zoom-hint";
+            zoomHint.appendChild(cloneIcon("magnifying-glass-plus"));
+            mediaWrapper.appendChild(zoomHint);
         }
 
         // With known dimensions the slide has its final size before the file loads, so nothing moves afterwards.
@@ -337,6 +344,15 @@ async function openZoomViewer(media, image) {
             zoomViewer = null;
         });
         zoomViewer.init();
+        // The viewer's own button icons give way to ours; pswp__icn keeps their position.
+        for (const [selector, names] of [[".pswp__button--close", ["x"]], [".pswp__button--zoom", ["magnifying-glass-plus", "magnifying-glass-minus"]]]) {
+            zoomViewer.element.querySelector(selector).replaceChildren(...names.map((name) => {
+                const icon = cloneIcon(name);
+                icon.classList.add("pswp__icn", "icon--" + name);
+
+                return icon;
+            }));
+        }
     } catch (error) {
         console.error(error);
     } finally {

@@ -1,0 +1,2 @@
+{# Phosphor icons (MIT, see icons/LICENSE). The files in icons/ keep the names from @phosphor-icons/core; copy more from there as needed. #}
+{% macro icon(name, weight = 'bold', class = '') %}{{ source('icons/' ~ name ~ (weight == 'regular' ? '' : '-' ~ weight) ~ '.svg')|trim|replace({'<svg xmlns="http://www.w3.org/2000/svg" ': '<svg class="' ~ ('icon ' ~ class)|trim ~ '" aria-hidden="true" '})|raw }}{% endmacro %}

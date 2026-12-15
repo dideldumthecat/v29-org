@@ -356,8 +356,10 @@ a:hover {
             border-bottom-color: transparent;
         }
 
-        svg {
+        .icon {
             display: inline;
+            width: 25px;
+            height: 25px;
             vertical-align: super;
         }
     }
@@ -717,16 +719,27 @@ body.lightbox-open {
 }
 
 /* Hint that a tap on the active image opens the zoom viewer; the tap itself lands on the image. */
-.lightbox-item.is-active .lightbox-media.is-zoomable::after {
-    content: "";
+.lightbox-zoom-hint {
+    display: none;
     position: absolute;
     right: 8px;
     bottom: 8px;
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: rgba(0, 0, 0, 0.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23fff' d='M17.426 19.926a6 6 0 1 1 1.5-1.5L23 22.5 21.5 24l-4.074-4.074z'/%3E%3C/svg%3E") center / 100% no-repeat;
+    background: rgba(0, 0, 0, 0.55);
+    color: white;
+    place-items: center;
     pointer-events: none;
+
+    .icon {
+        width: 20px;
+        height: 20px;
+    }
+}
+
+.lightbox-item.is-active .lightbox-zoom-hint {
+    display: grid;
 }
 
 .lightbox-media img,
@@ -795,10 +808,33 @@ body.lightbox-open {
         outline: 2px solid white;
         outline-offset: -4px;
     }
+
+    .icon {
+        width: 24px;
+        height: 24px;
+    }
 }
 
 .pswp .pswp__button--close .pswp__icn {
     position: static;
+    width: 24px;
+    height: 24px;
+}
+
+.pswp .pswp__button--zoom .pswp__icn {
+    top: 18px;
+    left: 13px;
+    width: 24px;
+    height: 24px;
+}
+
+.pswp .pswp__button--zoom .icon--magnifying-glass-minus,
+.pswp--zoomed-in .pswp__button--zoom .icon--magnifying-glass-plus {
+    display: none;
+}
+
+.pswp--zoomed-in .pswp__button--zoom .icon--magnifying-glass-minus {
+    display: block;
 }
 
 .pswp .pswp__top-bar {
@@ -837,6 +873,11 @@ body.lightbox-open {
     &:focus-visible {
         outline: 2px solid white;
         outline-offset: -4px;
+    }
+
+    .icon {
+        width: 28px;
+        height: 28px;
     }
 }
 
@@ -926,6 +967,13 @@ a.cell[href^="http"] {
     min-width: 0;
 }
 
+.icon {
+    display: block;
+    width: 1em;
+    height: 1em;
+    fill: currentColor;
+}
+
 .cell-arrow {
     flex: none;
     width: 20px;
@@ -992,11 +1040,9 @@ a.cell[href^="http"] {
         min-inline-size: 2.75rem;
     }
 
-    @media (max-width: 800px), (orientation: landscape) and (max-height: 500px) {
-        &#timeline-previous,
-        &#timeline-next {
-            font-size: 26px;
-        }
+    .icon {
+        width: 1.25rem;
+        height: 1.25rem;
     }
 }
 

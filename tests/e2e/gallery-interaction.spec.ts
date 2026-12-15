@@ -225,15 +225,42 @@ for (const [name, viewport] of [
         test("Lupe: nur auf dem aktiven Bild, nicht auf Nachbarn", async ({ page }) => {
             await openSyntheticGallery(page, syntheticMedia(2));
 
-            const hint = (index: number) => slides(page).nth(index).locator(".lightbox-media").evaluate((element) => {
-                const style = getComputedStyle(element, "::after");
+            const hint = (index: number) => slides(page).nth(index).locator(".lightbox-zoom-hint");
 
-                return { content: style.content, pointerEvents: style.pointerEvents };
-            });
+            await expect(hint(0)).toBeVisible();
+            await expect(hint(1)).toBeHidden();
+            expect(await hint(0).evaluate((element) => getComputedStyle(element).pointerEvents)).toBe("none");
+        });
 
-            expect((await hint(0)).content).not.toBe("none");
-            expect((await hint(0)).pointerEvents).toBe("none");
-            expect((await hint(1)).content).toBe("none");
+        test("Icons: alle SVGs aria-hidden, Buttons mit Icon behalten ihr aria-label", async ({ page }) => {
+            await openSyntheticGallery(page, syntheticMedia(2));
+            await openViewer(page);
+
+            const unlabeled = await page.evaluate(() => ({
+                visibleSvgs: document.querySelectorAll("svg").length,
+                notHidden: [...document.querySelectorAll("svg")].filter((svg) => svg.getAttribute("aria-hidden") !== "true").length,
+                buttonsWithoutLabel: [...document.querySelectorAll("button:has(svg)")].filter((button) => !button.getAttribute("aria-label")).length
+            }));
+
+            expect(unlabeled.visibleSvgs).toBeGreaterThan(0);
+            expect(unlabeled.notHidden).toBe(0);
+            expect(unlabeled.buttonsWithoutLabel).toBe(0);
+        });
+
+        test("Zoom-Button des Viewers zeigt Plus, im Zoom Minus", async ({ page }) => {
+            test.skip(!(await page.evaluate(() => matchMedia("(pointer: fine)").matches)), "kein feiner Zeiger");
+
+            await openSyntheticGallery(page, syntheticMedia(1));
+            await openViewer(page);
+
+            const plus = page.locator(".pswp__button--zoom .icon--magnifying-glass-plus");
+            const minus = page.locator(".pswp__button--zoom .icon--magnifying-glass-minus");
+
+            await expect(plus).toBeVisible();
+            await expect(minus).toBeHidden();
+            await page.locator(".pswp__button--zoom").click();
+            await expect(minus).toBeVisible();
+            await expect(plus).toBeHidden();
         });
 
         test("Zoom-Button des Viewers erscheint bei feinem Zeiger", async ({ page }) => {

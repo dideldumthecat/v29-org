@@ -16,6 +16,22 @@ test.describe("Desktop-Timeline", () => {
         expectNear(controlsRect.bottom, viewportHeight - margin, 2, "Controls-Unterkante");
     });
 
+    test("Icons: alle SVGs aria-hidden, Buttons mit Icon haben ein aria-label", async ({ page }) => {
+        await openTimeline(page);
+
+        const result = await page.evaluate(() => ({
+            count: document.querySelectorAll("svg.icon").length,
+            notHidden: [...document.querySelectorAll("svg")].filter((svg) => svg.getAttribute("aria-hidden") !== "true").length,
+            buttonsWithoutLabel: [...document.querySelectorAll("button:has(svg)")].filter((button) => !button.getAttribute("aria-label")).length,
+            controlsText: document.querySelector(".timeline-controls")!.textContent!.replace(/\s+/g, " ").trim()
+        }));
+
+        expect(result.count).toBeGreaterThan(0);
+        expect(result.notHidden).toBe(0);
+        expect(result.buttonsWithoutLabel).toBe(0);
+        expect(result.controlsText).toBe("Start Heute");
+    });
+
     test("Titelspalte: Titel fluchten mit ihrer Zeile, Breite = --label-width", async ({ page }) => {
         await openTimeline(page);
 
