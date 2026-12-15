@@ -187,10 +187,7 @@
             </ul>
             <ul class="site-footer__legal">
                 <li><a href="mailto:mail@v29.org">Kontakt</a></li>
-                <li><a href="#impressum" data-legal="impressum">Impressum</a></li>
-                {% if datenschutz_content %}
-                <li><a href="#datenschutz" data-legal="datenschutz">Datenschutzerklärung</a></li>
-                {% endif %}
+                <li><a href="#impressum" data-legal="impressum">Impressum & Datenschutz</a></li>
             </ul>
         </nav>
     </footer>
@@ -202,7 +199,4 @@
 
     {# The legal texts stay inert here; script.js builds a page slide from a template when its link or hash is used. #}
     <template id="legal-impressum" data-title="Impressum">{{ impressum_content|raw }}</template>
-    {% if datenschutz_content %}
-    <template id="legal-datenschutz" data-title="Datenschutzerklärung">{{ datenschutz_content|raw }}</template>
-    {% endif %}
 {% endblock %}
