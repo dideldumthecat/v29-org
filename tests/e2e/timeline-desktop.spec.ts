@@ -16,6 +16,25 @@ test.describe("Desktop-Timeline", () => {
         expectNear(controlsRect.bottom, viewportHeight - margin, 2, "Controls-Unterkante");
     });
 
+    test("Glas am Band: vor dem Haften transparent, ab dem ersten Pixel des Haftens sichtbar, ohne .is-stuck", async ({ page }) => {
+        await openTimeline(page);
+        test.skip(!(await page.evaluate(() => CSS.supports("animation-timeline: view()") && CSS.supports("timeline-scope: --a"))), "Ohne Scroll-Animationen setzt script.js .is-stuck");
+
+        const glassOpacity = () => band(page).evaluate((element) => Number(getComputedStyle(element, "::before").opacity));
+
+        await scrollToSectionOffset(page, -20);
+        await expect.poll(glassOpacity, { message: "20 px vor dem Haften transparent" }).toBe(0);
+
+        await scrollToSectionOffset(page, 5);
+        await expect(band(page)).toHaveClass(/is-stuck/);
+        await band(page).evaluate((element) => element.classList.remove("is-stuck"));
+        await expect.poll(glassOpacity, { message: "5 px nach dem Haften sichtbar, auch ohne Klasse" }).toBe(1);
+        expectNear((await rectOf(band(page))).top, 0, 0.5, "Band haftet");
+
+        await scrollToSectionOffset(page, -20);
+        await expect.poll(glassOpacity, { message: "wieder transparent beim Zurückscrollen" }).toBe(0);
+    });
+
     test("Icons: alle SVGs aria-hidden, Buttons mit Icon haben ein aria-label", async ({ page }) => {
         await openTimeline(page);
 

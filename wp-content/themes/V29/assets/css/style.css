@@ -179,8 +179,12 @@ a:hover {
     z-index: 1000;
 }
 
-/* .is-stuck is toggled in script.js while the band is pinned to the top. */
-.timeline-band.is-stuck::before {
+/* The glass is always there and transparent until the band is pinned to the top. Its opacity follows the scroll
+   position through the view timeline of .timeline-band-trigger, a 1px marker at the top of the section: the exit range
+   of the marker is the one pixel in which it passes the top of the viewport. Scrolling drives it on the compositor, so
+   the glass appears in the frame in which the band sticks. The inset of 0 keeps the scroll padding of the page out of
+   it. Browsers without scroll-driven animations get .is-stuck from script.js instead. */
+.timeline-band::before {
     /* The separator line only runs across the title column. */
     --separator-width: var(--label-width);
     --band-separator: linear-gradient(var(--separator-line), var(--separator-line)) left bottom / var(--separator-width) 1px no-repeat;
@@ -191,6 +195,47 @@ a:hover {
     background: var(--band-separator), var(--glass-background);
     -webkit-backdrop-filter: var(--glass-backdrop-filter);
     backdrop-filter: var(--glass-backdrop-filter);
+    opacity: 0;
+}
+
+.timeline-band.is-stuck::before {
+    opacity: 1;
+}
+
+.timeline-band-trigger {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+}
+
+@keyframes band-glass-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@supports (animation-timeline: view()) and (timeline-scope: --band-stuck) {
+    .timeline-section {
+        timeline-scope: --band-stuck;
+    }
+
+    .timeline-band-trigger {
+        view-timeline: --band-stuck block;
+        view-timeline-inset: 0px;
+    }
+
+    .timeline-band::before {
+        animation: band-glass-in linear both;
+        animation-timeline: --band-stuck;
+        animation-range: exit;
+    }
 }
 
 /* Horizontal position is mirrored from .timeline-container in script.js.
@@ -953,7 +998,7 @@ body.lightbox-open {
         background: var(--circle-background);
     }
 
-    .timeline-band.is-stuck::before {
+    .timeline-band::before {
         background: var(--band-separator), rgba(0, 0, 0, 0.55);
     }
 }
@@ -1194,7 +1239,7 @@ a.cell[href^="http"] {
         --available-height: calc(100dvh - 12px - env(safe-area-inset-top) - var(--bottom-reserve));
     }
 
-    .timeline-band.is-stuck::before {
+    .timeline-band::before {
         --separator-width: 100%;
     }
 
