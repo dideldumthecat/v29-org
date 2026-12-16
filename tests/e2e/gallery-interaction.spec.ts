@@ -109,8 +109,9 @@ for (const [name, viewport] of [
         test("Tap auf das aktive Bild öffnet den Viewer und lässt die Galerie offen; Nachbar-Tap navigiert", async ({ page }) => {
             await openSyntheticGallery(page, syntheticMedia(3));
 
-            // Der Nachbar guckt nur am Rand herein, seine Mitte liegt außerhalb des Viewports.
-            await slides(page).nth(1).locator(".lightbox-media").click({ position: { x: 4, y: 40 } });
+            // Der Nachbar guckt nur am Rand herein, seine Mitte liegt außerhalb des Viewports. Die Pfeil-Kästen decken mobil
+            // seine Mitte ab, deshalb wird an seiner Oberkante getippt.
+            await slides(page).nth(1).locator(".lightbox-media").click({ position: { x: 4, y: 4 } });
             await expectActiveSlide(page, 1);
             await expect(viewer(page)).toHaveCount(0);
 
@@ -169,7 +170,7 @@ for (const [name, viewport] of [
             await expectActiveSlide(page, 0);
         });
 
-        test("X: nur bei offener Galerie sichtbar, mindestens 44 × 44 px, oben rechts über der Segmentleiste", async ({ page }) => {
+        test("X: nur bei offener Galerie sichtbar, Touch-Ziel 44 px hoch, oben rechts; der Viewer-X bleibt unverändert oben rechts", async ({ page }) => {
             await openTimeline(page);
             await expect(closeButton(page)).toBeHidden();
 
@@ -179,15 +180,20 @@ for (const [name, viewport] of [
             const rect = await rectOf(closeButton(page));
 
             expect(rect.width).toBeGreaterThanOrEqual(44);
-            expect(rect.height).toBeGreaterThanOrEqual(44);
             expect(rect.top).toBeLessThan(20);
             expect(viewport.width - rect.right).toBeLessThan(20);
+            for (const offset of [-21, 21]) {
+                expect(await closeButton(page).evaluate((element, y) => document.elementFromPoint(element.getBoundingClientRect().left + 22, y) === element, rect.top + rect.height / 2 + offset), `Touch-Ziel 44 px hoch (${offset})`).toBe(true);
+            }
             expect(await closeButton(page).evaluate((element) => Number(getComputedStyle(element).zIndex))).toBeGreaterThan(await lightbox(page).evaluate((element) => Number(getComputedStyle(element).zIndex)));
 
             await openViewer(page);
             const viewerRect = await rectOf(page.locator(".pswp__button--close"));
 
-            for (const key of ["left", "top", "width", "height"] as const) expectNear(viewerRect[key], rect[key], 1, `X des Viewers: ${key}`);
+            expectNear(viewerRect.width, 44, 1, "X des Viewers: Breite");
+            expectNear(viewerRect.height, 44, 1, "X des Viewers: Höhe");
+            expectNear(viewerRect.top, 8, 1, "X des Viewers: oben");
+            expectNear(viewport.width - viewerRect.right, 8, 1, "X des Viewers: rechts");
         });
 
         test("Pfeile: an den Enden ausgeblendet, navigieren, bei nur einem Slide nicht vorhanden", async ({ page }) => {
@@ -196,13 +202,11 @@ for (const [name, viewport] of [
             await expect(previousArrow(page)).toBeHidden();
             await expect(nextArrow(page)).toBeVisible();
 
-            for (const arrow of [previousArrow(page), nextArrow(page)]) {
-                const rect = await rectOf(arrow);
+            const rect = await rectOf(nextArrow(page));
 
-                if (await arrow.isVisible()) {
-                    expect(rect.width).toBeGreaterThanOrEqual(44);
-                    expect(rect.height).toBeGreaterThanOrEqual(44);
-                }
+            expect(rect.width).toBeGreaterThanOrEqual(44);
+            for (const y of [rect.bottom - 1, rect.bottom - 43]) {
+                expect(await nextArrow(page).evaluate((element, hitY) => document.elementFromPoint(element.getBoundingClientRect().left + 22, hitY) === element, y), `Touch-Ziel 44 px hoch (${y})`).toBe(true);
             }
 
             await nextArrow(page).click();

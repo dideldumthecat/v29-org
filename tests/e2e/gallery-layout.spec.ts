@@ -1,4 +1,4 @@
-import { expect, test, rectOf, expectNear, waitForScrollSettled, openTimeline, holdThumbnails, lightbox, slides, segmentBar, activeSlideIndex, openGallery, expectActiveSlideCentered, scrollTrackToSlide, expectActiveSlide, expectBarFixed, galleryTopMargin, galleryBottomZone, svgImage, longCaption, openSyntheticGallery, syntheticWide, closeButton } from "./helpers";
+import { expect, test, rectOf, expectNear, waitForScrollSettled, openTimeline, holdThumbnails, lightbox, slides, segmentBar, activeSlideIndex, openGallery, expectActiveSlideCentered, scrollTrackToSlide, expectActiveSlide, expectBarFixed, galleryTopMargin, galleryBottomZone, svgImage, longCaption, openSyntheticGallery, syntheticWide, closeButton, syntheticMedia, previousArrow, nextArrow } from "./helpers";
 
 test.describe("Galerie mobil (Hochformat)", () => {
     test.use({ viewport: { width: 390, height: 844 } });
@@ -168,7 +168,7 @@ test.describe("Galerie mobil (Querformat): Medium und Beschriftung", () => {
         }
     });
 
-    test("Ein 16:9-Bild ist mindestens 320 px hoch, die Beschriftungsspalte mindestens 12 em breit, der Block mittig", async ({ page }) => {
+    test("Ein 16:9-Bild ist mindestens 300 px hoch, die Beschriftungsspalte mindestens 12 em breit, der Block mittig", async ({ page }) => {
         await openSyntheticGallery(page);
 
         await expect(async () => {
@@ -176,14 +176,13 @@ test.describe("Galerie mobil (Querformat): Medium und Beschriftung", () => {
             const image = await rectOf(slide.locator(".lightbox-media img"));
             const caption = await rectOf(slide.locator(".lightbox-caption"));
             const slideRect = await rectOf(slide);
-            const blockTop = Math.min(image.top, caption.top);
-            const blockBottom = Math.max(image.bottom, caption.bottom);
+            const closeBottom = (await rectOf(closeButton(page))).bottom;
 
-            expect(image.height, "Bildhöhe").toBeGreaterThanOrEqual(320);
+            expect(image.height, "Bildhöhe").toBeGreaterThanOrEqual(300);
             expect(caption.width, "Beschriftungsspalte mindestens 12 em").toBeGreaterThanOrEqual(12 * 16 - 0.5);
             expect(caption.left, "Beschriftung rechts vom Bild").toBeGreaterThanOrEqual(image.right);
-            expectNear((caption.top + caption.bottom) / 2, (image.top + image.bottom) / 2, 1, "Beschriftung senkrecht mittig zum Bild");
-            expectNear(blockTop - galleryTopMargin, 390 - galleryBottomZone - blockBottom, 2, "Block senkrecht mittig");
+            expectNear(caption.top, Math.max(image.top, closeBottom + 8), 1, "Beschriftung oben bündig mit dem Bild, höchstens 8 px unter dem X");
+            expectNear(image.top - galleryTopMargin, 390 - galleryBottomZone - image.bottom, 2, "Bild senkrecht mittig");
             expectNear((image.left + caption.right) / 2, 844 / 2, 2, "Block waagerecht mittig");
             expect(slideRect.width, "Block höchstens 94 vw").toBeLessThanOrEqual(844 * 0.94 + 1);
         }).toPass();
@@ -296,7 +295,8 @@ test.describe("Galerie mobil (Hochformat): Medium und Beschriftung", () => {
             expect(caption.top, "Beschriftung unter dem Bild").toBeGreaterThanOrEqual(image.bottom);
             expectNear(caption.left, image.left, 1, "linke Kante der Beschriftung");
             expectNear(image.width, 390 * 0.85, 1, "Bild 85 vw breit");
-            expectNear(image.top - galleryTopMargin, 844 - galleryBottomZone - caption.bottom, 2, "Block senkrecht mittig");
+            expectNear(caption.top - image.bottom, 10, 0.5, "10 px Abstand zwischen Bild und Beschriftung");
+            expectNear(image.top - galleryTopMargin, 844 - galleryBottomZone - image.bottom, 2, "Bild senkrecht mittig");
             expectNear(image.left + image.width / 2, 195, 2, "Bild waagerecht mittig");
         }).toPass();
     });
@@ -312,7 +312,7 @@ test.describe("Galerie mobil (Hochformat): Medium und Beschriftung", () => {
             expect(image.width, "Bildbreite höchstens 300").toBeLessThanOrEqual(300.5);
             expectNear(image.left + image.width / 2, 195, 2, "Bild waagerecht mittig");
             expectNear(caption.left, image.left, 1, "linke Kante der Beschriftung");
-            expectNear(image.top - galleryTopMargin, 844 - galleryBottomZone - caption.bottom, 2, "Block senkrecht mittig");
+            expectNear(image.top - galleryTopMargin, 844 - galleryBottomZone - image.bottom, 2, "Bild senkrecht mittig");
         }).toPass();
     });
 
@@ -466,9 +466,9 @@ test.describe("Galerie Desktop", () => {
 
 // Die Medien-Slide (Medium + Bildunterschrift) liegt senkrecht mittig in ihrer Fläche (mobil zwischen Rand oben und
 // Segmentleistenzone unten, am Desktop im Viewport), die Seiten-Slide oben mit 8 vh.
-for (const [name, viewport, areaTop, areaBottomInset] of [
-    ["mobil", { width: 390, height: 844 }, galleryTopMargin, galleryBottomZone],
-    ["Desktop", { width: 1440, height: 900 }, 0, 0]
+for (const [name, viewport, areaTop, areaBottomInset, blockEnd] of [
+    ["mobil", { width: 390, height: 844 }, galleryTopMargin, galleryBottomZone, ".lightbox-media"],
+    ["Desktop", { width: 1440, height: 900 }, 0, 0, ".lightbox-caption"]
 ] as const) {
     test.describe(`Galerie: senkrechte Ausrichtung (${name})`, () => {
         test.use({ viewport });
@@ -478,10 +478,10 @@ for (const [name, viewport, areaTop, areaBottomInset] of [
             await expectActiveSlide(page, 0);
 
             const mediaBlock = () =>
-                slides(page).nth(0).evaluate((item) => ({
+                slides(page).nth(0).evaluate((item, blockEnd) => ({
                     top: item.querySelector(".lightbox-media")!.getBoundingClientRect().top,
-                    bottom: item.querySelector(".lightbox-caption")!.getBoundingClientRect().bottom
-                }));
+                    bottom: item.querySelector(blockEnd)!.getBoundingClientRect().bottom
+                }), blockEnd);
 
             await expect(async () => {
                 const block = await mediaBlock();
@@ -555,17 +555,334 @@ for (const [name, viewport, areaTop, areaBottomInset] of [
     });
 }
 
-test.describe("Galerie mobil (Querformat): Beschriftung und X", () => {
+test.describe("Galerie mobil (Querformat): Beschriftung oben", () => {
     test.use({ viewport: { width: 844, height: 390 } });
 
-    test("Eine lange Beschriftung ist senkrecht zentriert und überlappt das X nicht", async ({ page }) => {
-        await openSyntheticGallery(page, [{ ...syntheticWide, caption: `${longCaption} ${longCaption} ${longCaption} ${longCaption} ${longCaption}` }]);
+    const veryLongCaption = `${longCaption} ${longCaption} ${longCaption} ${longCaption} ${longCaption}`;
 
-        const caption = await rectOf(slides(page).first().locator(".lightbox-caption"));
+    test("Breites Medium (16:9): die Beschriftung beginnt 8 px unter dem X, überschneidet es nicht und endet nicht unter dem Medium; sie scrollt", async ({ page }) => {
+        await openSyntheticGallery(page, [{ ...syntheticWide, caption: veryLongCaption }]);
+
+        const image = await rectOf(slides(page).first().locator(".lightbox-media img"));
+        const captionLocator = slides(page).first().locator(".lightbox-caption");
+        const caption = await rectOf(captionLocator);
         const close = await rectOf(closeButton(page));
 
-        expect(caption.top, "Beschriftung unter dem X").toBeGreaterThanOrEqual(44 - 0.5);
-        expect(caption.bottom, "Beschriftung hält Abstand zum unteren Rand").toBeLessThanOrEqual(390 - 44 + 0.5);
-        expect(caption.right <= close.left || caption.top >= close.bottom, "Beschriftung und X überlappen nicht").toBe(true);
+        expect(image.top, "Medium reicht höher als die X-Unterkante + 8 px").toBeLessThan(close.bottom + 8);
+        expectNear(caption.top - close.bottom, 8, 0.5, "8 px unter der X-Unterkante");
+        expect(caption.top >= close.bottom || caption.right <= close.left || caption.left >= close.right, "Bounding-Boxen von Beschriftung und X überschneiden sich nicht").toBe(true);
+        expect(caption.bottom, "Beschriftung nicht unter dem Medium").toBeLessThanOrEqual(image.bottom + 0.5);
+        expectNear(caption.bottom, image.bottom, 0.5, "lange Beschriftung füllt bis zur Medium-Unterkante");
+        expect(await captionLocator.evaluate((element) => element.scrollHeight > element.clientHeight), "längerer Text scrollt").toBe(true);
+    });
+
+    test("Block endet links vom X (4:3-Medium mit langer Beschriftung): kein Versatz, die Beschriftung bleibt oben bündig mit dem Medium", async ({ page }) => {
+        await openSyntheticGallery(page, [{ format: "image", src: svgImage(1200, 900, "#33c"), width: 1200, height: 900, caption: veryLongCaption }]);
+
+        const image = await rectOf(slides(page).first().locator(".lightbox-media img"));
+        const captionLocator = slides(page).first().locator(".lightbox-caption");
+        const caption = await rectOf(captionLocator);
+        const close = await rectOf(closeButton(page));
+
+        expect(caption.right, "Beschriftung endet links vom X").toBeLessThan(close.left);
+        expect(image.top, "Medium beginnt höher als die X-Unterkante + 8 px").toBeLessThan(close.bottom + 8);
+        expectNear(caption.top, image.top, 0.5, "Oberkante der Beschriftung = Oberkante des Mediums");
+        expectNear(caption.bottom, image.bottom, 0.5, "lange Beschriftung füllt bis zur Medium-Unterkante");
+    });
+
+    test("Medium mit Oberkante unter X-Unterkante + 8 px: die Beschriftung bleibt oben bündig mit dem Medium", async ({ page }) => {
+        await openSyntheticGallery(page, [{ format: "image", src: svgImage(300, 169, "#3c3"), width: 300, height: 169, caption: veryLongCaption }]);
+
+        const image = await rectOf(slides(page).first().locator(".lightbox-media img"));
+        const captionLocator = slides(page).first().locator(".lightbox-caption");
+        const caption = await rectOf(captionLocator);
+        const close = await rectOf(closeButton(page));
+
+        expect(image.top, "Medium beginnt tiefer als die X-Unterkante + 8 px").toBeGreaterThan(close.bottom + 8);
+        expectNear(caption.top, image.top, 0.5, "Oberkante der Beschriftung = Oberkante des Mediums");
+        expect(caption.height, "Beschriftung höchstens so hoch wie das Medium").toBeLessThanOrEqual(image.height + 0.5);
+        expect(await captionLocator.evaluate((element) => element.scrollHeight > element.clientHeight), "längerer Text scrollt").toBe(true);
     });
 });
+
+test.describe("Galerie mobil (Hochformat): Medienmitte", () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test("Alle Medien teilen dieselbe senkrechte Mitte, unabhängig von Beschriftung und Seitenverhältnis", async ({ page }) => {
+        await openSyntheticGallery(page, [
+            { ...syntheticWide, caption: longCaption },
+            { ...syntheticWide, caption: "Kurz" },
+            { ...syntheticWide, caption: "" },
+            { format: "image", src: svgImage(900, 1200, "#33c"), width: 900, height: 1200, caption: "Hoch" },
+            { format: "image", src: svgImage(600, 2000, "#3c3"), width: 600, height: 2000, caption: longCaption }
+        ]);
+
+        const expectedMiddle = (galleryTopMargin + 844 - galleryBottomZone) / 2;
+        const middles = await slides(page).evaluateAll((items) => items.map((item) => {
+            const media = item.querySelector(".lightbox-media")!.getBoundingClientRect();
+
+            return media.top + media.height / 2;
+        }));
+
+        middles.forEach((middle, index) => expectNear(middle, expectedMiddle, 1, `Slide ${index}: Mitte des Mediums`));
+    });
+
+    test("Lange Beschriftung nutzt den Platz unter dem Medium, scrollt darin und endet über der Segmentleiste", async ({ page }) => {
+        await openSyntheticGallery(page, [{ ...syntheticWide, caption: `${longCaption} ${longCaption} ${longCaption} ${longCaption} ${longCaption} ${longCaption}` }]);
+
+        const captionLocator = slides(page).first().locator(".lightbox-caption");
+        const caption = await rectOf(captionLocator);
+        const image = await rectOf(slides(page).first().locator(".lightbox-media img"));
+
+        expectNear(caption.top - image.bottom, 10, 0.5, "10 px Abstand zum Medium");
+        expect(caption.bottom, "Beschriftung endet innerhalb von --available-height").toBeLessThanOrEqual(844 - galleryBottomZone + 0.5);
+        expect(await captionLocator.evaluate((element) => element.scrollHeight > element.clientHeight), "längerer Text scrollt").toBe(true);
+    });
+});
+
+test.describe("Galerie mobil (Querformat): Slide ohne Beschriftung", () => {
+    test.use({ viewport: { width: 844, height: 390 } });
+
+    test("Das Medium ohne Beschriftung steht horizontal mittig, ohne Beschriftungsspalte, mit 10 px Lücke zu den Nachbarn; mit Beschriftung ist der Block mittig", async ({ page }) => {
+        await openSyntheticGallery(page, [
+            { ...syntheticWide, caption: "Mit" },
+            { ...syntheticWide, caption: "   " },
+            { ...syntheticWide, caption: "Auch mit" }
+        ]);
+
+        await expect(slides(page).nth(0)).toHaveClass(/has-caption/);
+        await expect(slides(page).nth(1)).not.toHaveClass(/has-caption/);
+
+        await scrollTrackToSlide(page, 1);
+        await expectActiveSlide(page, 1);
+
+        await expect(async () => {
+            const slide = await rectOf(slides(page).nth(1));
+            const image = await rectOf(slides(page).nth(1).locator(".lightbox-media img"));
+            const previous = await rectOf(slides(page).nth(0));
+            const next = await rectOf(slides(page).nth(2));
+
+            expectNear(image.left + image.width / 2, 844 / 2, 1, "Medium horizontal mittig");
+            expectNear(slide.width, image.width, 0.5, "Slide so breit wie das Medium");
+            expectNear(slide.left - previous.right, 10, 0.5, "Lücke zum Vorgänger");
+            expectNear(next.left - slide.right, 10, 0.5, "Lücke zum Nachfolger");
+        }).toPass();
+
+        await scrollTrackToSlide(page, 0);
+        await expectActiveSlide(page, 0);
+
+        await expect(async () => {
+            const image = await rectOf(slides(page).nth(0).locator(".lightbox-media img"));
+            const caption = await rectOf(slides(page).nth(0).locator(".lightbox-caption"));
+
+            expectNear((image.left + caption.right) / 2, 844 / 2, 1, "Block aus Medium und Beschriftung mittig");
+        }).toPass();
+    });
+
+    test("Ohne Beschriftung darf das Medium die volle Höhe und bis zu 94 vw Breite nutzen", async ({ page }) => {
+        await openSyntheticGallery(page, [{ ...syntheticWide, caption: "" }, syntheticWide]);
+
+        const image = await rectOf(slides(page).first().locator(".lightbox-media img"));
+        const withCaption = await rectOf(slides(page).nth(1).locator(".lightbox-media img"));
+
+        expect(image.width, "nicht schmaler als mit Beschriftung").toBeGreaterThanOrEqual(withCaption.width - 0.5);
+        expect(image.width, "höchstens 94 vw").toBeLessThanOrEqual(844 * 0.94 + 0.5);
+    });
+});
+
+const mobileViewports = [
+    ["375×667 Hochformat", { width: 375, height: 667 }],
+    ["390×844 Hochformat", { width: 390, height: 844 }],
+    ["844×390 Querformat", { width: 844, height: 390 }]
+] as const;
+
+for (const [name, viewport] of [["Desktop 1440×900", { width: 1440, height: 900 }], ...mobileViewports] as const) {
+    const isMobile = viewport.width < 1000;
+
+    test.describe(`Galerie: Pfeile als Glas-Kästen (${name})`, () => {
+        test.use({ viewport });
+
+        test(isMobile
+            ? "Mobil: Kästen in der Segmentzeile, bündig am Rand und am unteren Viewport-Rand, 44 px breit, Oberkante 16 px über der Leistenmitte, Icon mittig zur Leiste, Touch-Ziel = Kasten (mind. 44 px hoch), Glas-Hintergrund, Icon 20 px"
+            : "Kästen am Viewport-Rand, vertikal mittig, so hoch wie die Row-Header, mit Glas-Hintergrund, Icon 32 px", async ({ page }) => {
+            await openSyntheticGallery(page, syntheticMedia(3));
+            await scrollTrackToSlide(page, 1);
+            await expectActiveSlide(page, 1);
+
+            const rowHeight = await page.evaluate(() => {
+                const probe = Object.assign(document.createElement("div"), { style: "position:absolute;height:var(--row-height)" });
+                document.body.appendChild(probe);
+                const height = probe.getBoundingClientRect().height;
+                probe.remove();
+
+                return height;
+            });
+            const glass = await page.evaluate(() => {
+                const style = getComputedStyle(document.querySelector(".row-title__glass")!, "::before");
+
+                return { backgroundColor: style.backgroundColor, backdropFilter: style.backdropFilter };
+            });
+            const bar = await rectOf(segmentBar(page));
+            const expectedMiddle = isMobile ? (bar.top + bar.bottom) / 2 : viewport.height / 2;
+
+            for (const [arrow, side] of [[previousArrow(page), "previous"], [nextArrow(page), "next"]] as const) {
+                const box = await rectOf(arrow);
+                const icon = await rectOf(arrow.locator("svg"));
+                const style = await arrow.evaluate((element) => {
+                    const { backgroundColor, backdropFilter, borderRadius } = getComputedStyle(element);
+
+                    return { backgroundColor, backdropFilter, borderRadius };
+                });
+
+                expectNear(box.height, isMobile ? viewport.height - (expectedMiddle - 16) : rowHeight, 0.5, `${side}: Höhe`);
+                expectNear(box.width, isMobile ? 44 : 56, 0.5, `${side}: Breite`);
+                expectNear(icon.width, isMobile ? 20 : 32, 0.5, `${side}: Icon`);
+                if (isMobile) {
+                    expectNear(box.top, expectedMiddle - 16, 1, `${side}: Oberkante 16 px über der Leistenmitte`);
+                    expectNear(box.bottom, viewport.height, 0.5, `${side}: Unterkante = Viewport-Unterkante`);
+                    expectNear((icon.top + icon.bottom) / 2, expectedMiddle, 1, `${side}: Icon vertikal mittig zur Segmentleiste`);
+                } else {
+                    expectNear((box.top + box.bottom) / 2, expectedMiddle, 1, `${side}: vertikal mittig`);
+                }
+                expectNear(side === "previous" ? box.left : viewport.width - box.right, 0, 0.5, `${side}: bündig am Viewport-Rand`);
+                expect(icon.left, `${side}: Icon im Viewport`).toBeGreaterThanOrEqual(0);
+                expect(icon.right, `${side}: Icon im Viewport`).toBeLessThanOrEqual(viewport.width);
+                expectNear((icon.left + icon.right) / 2, (box.left + box.right) / 2, 0.5, `${side}: Icon mittig im Kasten (ohne Einschnitt)`);
+                expect(style.backgroundColor, `${side}: Glas-Hintergrund`).toBe(glass.backgroundColor);
+                expect(style.backdropFilter, `${side}: Glas-Unschärfe`).toBe(glass.backdropFilter);
+                expect(style.backdropFilter, `${side}: Unschärfe gesetzt`).not.toBe("none");
+                expect(style.borderRadius, `${side}: keine Rundung`).toBe("0px");
+
+                if (isMobile) {
+                    const centerX = box.left + box.width / 2;
+                    const hit = (y: number) => arrow.evaluate((element, [x, hitY]) => document.elementFromPoint(x, hitY) === element, [centerX, y]);
+
+                    expect(box.height, `${side}: Kasten niedriger als 44 px, die Erweiterung hebt das Touch-Ziel an`).toBeLessThan(44);
+                    expect(await hit(box.bottom - 1), `${side}: Touch-Ziel reicht bis zum unteren Rand`).toBe(true);
+                    expect(await hit(box.top - 1), `${side}: Touch-Ziel reicht über den Kasten hinaus nach oben`).toBe(true);
+                    expect(await hit(box.bottom - 44 - 1), `${side}: Touch-Ziel endet bei 44 px`).toBe(false);
+                }
+            }
+        });
+    });
+}
+
+for (const [name, viewport] of mobileViewports) {
+    test.describe(`Galerie mobil: Segmentleiste zwischen den Pfeilen (${name})`, () => {
+        test.use({ viewport });
+
+        for (const count of [6, 10, 20]) {
+            test(`${count} Segmente: mittig, im Viewport, höchstens 22 px, 8 px Luft zu den Pfeilen, mindestens 8 px zwischen Medium bzw. Beschriftung und Pfeil-Touch-Ziel`, async ({ page }) => {
+                await openSyntheticGallery(page, syntheticMedia(count).map((media) => ({ ...media, caption: longCaption })));
+                await scrollTrackToSlide(page, 1);
+                await expectActiveSlide(page, 1);
+
+                const segmentRects = await page.locator(".lightbox-segment").evaluateAll((items) => items.map((item) => item.getBoundingClientRect()).map(({ left, right, top, width }) => ({ left, right, top, width })));
+                const first = segmentRects[0];
+                const last = segmentRects[segmentRects.length - 1];
+
+                expectNear((first.left + last.right) / 2, viewport.width / 2, 1, "Leiste mittig");
+                const previousBox = await rectOf(previousArrow(page));
+                const nextBox = await rectOf(nextArrow(page));
+
+                expect(first.left - previousBox.right, "8 px Luft zum vorderen Pfeil").toBeGreaterThanOrEqual(8 - 0.5);
+                expect(nextBox.left - last.right, "8 px Luft zum hinteren Pfeil").toBeGreaterThanOrEqual(8 - 0.5);
+                expect(first.width, "Segmentbreite höchstens 22 px").toBeLessThanOrEqual(22 + 0.01);
+                expect(first.width, "Segmentbreite mindestens 4 px").toBeGreaterThanOrEqual(4 - 0.01);
+                if (count === 6) expectNear(first.width, 22, 0.01, "bei 6 Segmenten bleibt es bei 22 px");
+                if (count === 20 && viewport.width < 500) expect(first.width, "bei 20 Segmenten im Hochformat schmaler als 22 px").toBeLessThan(22);
+
+                const slide = slides(page).nth(1);
+                const image = await rectOf(slide.locator(".lightbox-media img"));
+                const caption = await rectOf(slide.locator(".lightbox-caption"));
+
+                const touchTargetTop = Math.min(previousBox.top, viewport.height - 44);
+
+                expect(touchTargetTop - Math.max(image.bottom, caption.bottom), "Abstand Pfeil-Touch-Ziel zu Medium und Beschriftung").toBeGreaterThanOrEqual(8 - 0.5);
+            });
+        }
+    });
+}
+
+for (const [name, viewport] of [["Desktop 1440×900", { width: 1440, height: 900 }], ...mobileViewports] as const) {
+    test.describe(`Galerie: Schließen-Button als Glas-Kasten (${name})`, () => {
+        test.use({ viewport });
+
+        test("X bündig in der Ecke oben rechts, sichtbar 44×44 px, Touch-Ziel = Kasten, eckig, Icon 20 px mit 12 px Abstand oben und rechts, Glas wie die Pfeile; Zoom-Hinweis mit Glas", async ({ page }) => {
+            await openSyntheticGallery(page, syntheticMedia(2));
+
+            const close = await rectOf(closeButton(page));
+            const icon = await rectOf(closeButton(page).locator("svg"));
+            const glassOf = (locator: ReturnType<typeof closeButton>) => locator.evaluate((element) => {
+                const { backgroundColor, backdropFilter, borderRadius } = getComputedStyle(element);
+
+                return { backgroundColor, backdropFilter, borderRadius };
+            });
+            const closeStyle = await glassOf(closeButton(page));
+            const arrowStyle = await glassOf(nextArrow(page));
+            const hint = await slides(page).first().locator(".lightbox-zoom-hint").evaluate((element) => {
+                const { backgroundColor, backdropFilter, borderRadius, width, height } = getComputedStyle(element);
+
+                return { backgroundColor, backdropFilter, borderRadius, width: parseFloat(width), height: parseFloat(height), iconWidth: element.querySelector("svg")!.getBoundingClientRect().width };
+            });
+
+            expectNear(close.width, 44, 0.5, "Breite");
+            expectNear(close.height, 44, 0.5, "Höhe");
+            expectNear(close.top, 0, 0.5, "bündig am oberen Viewport-Rand");
+            expectNear(icon.top, 12, 0.5, "Icon 12 px vom oberen Rand");
+            expectNear(viewport.width - close.right, 0, 0.5, "bündig am rechten Viewport-Rand");
+            expectNear(icon.width, 20, 0.5, "Icon");
+            expectNear(viewport.width - icon.right, 12, 0.5, "Icon 12 px vom rechten Viewport-Rand");
+            expectNear(icon.left + icon.width / 2, close.left + close.width / 2, 0.5, "Icon waagerecht mittig im Kasten");
+            expectNear(icon.top + icon.height / 2, close.top + close.height / 2, 0.5, "Icon senkrecht mittig im Kasten");
+            expect(await closeButton(page).evaluate((element) => {
+                const { right, width, paddingRight } = getComputedStyle(element);
+
+                return { right, width, paddingRight };
+            }), "kein Bezug auf safe-area-inset-right").toEqual({ right: "0px", width: "44px", paddingRight: "0px" });
+            expect(closeStyle.borderRadius, "X ohne Rundung").toBe("0px");
+            expect(closeStyle.backgroundColor, "Glas-Hintergrund wie die Pfeile").toBe(arrowStyle.backgroundColor);
+            expect(closeStyle.backdropFilter, "Glas-Unschärfe wie die Pfeile").toBe(arrowStyle.backdropFilter);
+            expect(closeStyle.backdropFilter, "Unschärfe gesetzt").not.toBe("none");
+
+            const centerX = close.left + close.width / 2;
+            const centerY = close.top + close.height / 2;
+            const hit = (y: number) => closeButton(page).evaluate((element, [x, hitY]) => document.elementFromPoint(x, hitY) === element, [centerX, y]);
+
+            expect(await hit(centerY - 21), "Touch-Ziel reicht 21 px nach oben").toBe(true);
+            expect(await hit(centerY + 21), "Touch-Ziel reicht 21 px nach unten").toBe(true);
+            expect(await hit(centerY + 23), "Touch-Ziel endet mit dem Kasten bei 44 px").toBe(false);
+
+            expectNear(hint.width, 32, 0.5, "Zoom-Hinweis Breite");
+            expectNear(hint.height, 32, 0.5, "Zoom-Hinweis Höhe");
+            expectNear(hint.iconWidth, 20, 0.5, "Zoom-Hinweis Icon");
+            expect(hint.borderRadius, "Zoom-Hinweis ohne Rundung").toBe("0px");
+            expect(hint.backgroundColor, "Zoom-Hinweis: Glas-Hintergrund wie die Pfeile").toBe(arrowStyle.backgroundColor);
+            expect(hint.backdropFilter, "Zoom-Hinweis: Glas-Unschärfe wie die Pfeile").toBe(arrowStyle.backdropFilter);
+            expect(hint.backdropFilter, "Zoom-Hinweis: Unschärfe gesetzt").not.toBe("none");
+        });
+    });
+}
+
+for (const [name, viewport] of [["Desktop 1440×900", { width: 1440, height: 900 }], ...mobileViewports] as const) {
+    test.describe(`Galerie: Zoom-Hinweis auf dem Bild (${name})`, () => {
+        test.use({ viewport });
+
+        for (const [shape, width, height] of [["Querformat", 1600, 900], ["Hochformat", 900, 1600]] as const) {
+            test(`${shape}-Bild: Hinweis liegt in der Bildfläche, 8 px von der unteren rechten Ecke`, async ({ page }) => {
+                await openSyntheticGallery(page, [{ format: "image", src: svgImage(width, height, "#c33"), width, height, caption: "Bild" }]);
+
+                const image = await rectOf(slides(page).first().locator(".lightbox-media img"));
+                const media = await rectOf(slides(page).first().locator(".lightbox-media"));
+                const hint = await rectOf(slides(page).first().locator(".lightbox-zoom-hint"));
+
+                expectNear(media.width, image.width, 0.5, "Medienbox so breit wie das Bild");
+                expectNear(media.height, image.height, 0.5, "Medienbox so hoch wie das Bild");
+                expectNear(image.right - hint.right, 8, 0.5, "8 px vom rechten Bildrand");
+                expectNear(image.bottom - hint.bottom, 8, 0.5, "8 px vom unteren Bildrand");
+                expect(hint.left).toBeGreaterThanOrEqual(image.left);
+                expect(hint.top).toBeGreaterThanOrEqual(image.top);
+            });
+        }
+    });
+}

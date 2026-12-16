@@ -104,7 +104,7 @@ function renderCarousel() {
     );
     segments.hidden = mediaList.length < 2;
     arrows.hidden = mediaList.length < 2;
-    arrows.style.setProperty("--segment-count", mediaList.length);
+    segments.style.setProperty("--segment-count", mediaList.length);
 
     mediaList.forEach((media, i) => {
         const item = document.createElement("div");
@@ -169,6 +169,7 @@ function renderCarousel() {
         const caption = document.createElement("div");
         caption.className = "lightbox-caption";
         caption.textContent = media.caption || "";
+        item.classList.toggle("has-caption", caption.textContent.trim() !== "");
 
         // 👉 wichtig: Bild INS WRAPPER
         mediaWrapper.appendChild(el);

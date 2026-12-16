@@ -51,6 +51,7 @@
     --segments-bottom: calc(1.5rem + env(safe-area-inset-bottom));
     --glass-background: rgba(0, 0, 0, 0.2);
     --glass-backdrop-filter: blur(16px);
+    --circle-background: rgba(0, 0, 0, 0.55);
     --separator-line: rgba(255, 255, 255, 0.35);
     --milestone-bar-width: 10px;
     --text-max-months: 3;
@@ -567,17 +568,6 @@ body.lightbox-open {
     overflow: hidden;
 }
 
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .lightbox,
-    .row-title__glass::before {
-        background: rgba(0, 0, 0, 0.55);
-    }
-
-    .timeline-band.is-stuck::before {
-        background: var(--band-separator), rgba(0, 0, 0, 0.55);
-    }
-}
-
 .lightbox-track {
     display: flex;
     gap: 60px;
@@ -703,11 +693,15 @@ body.lightbox-open {
     width: 100%;
 }
 
+/* On desktop the box is as wide as the picture, which object-fit: contain leaves narrower than the box when the height
+   limit of 70vh applies, so the zoom hint sits on the picture. Without --ratio the box is as wide as the slide. */
 .lightbox-media {
     position: relative;
     display: flex;
     justify-content: center;
     align-items: center;
+    align-self: center;
+    width: min(100%, calc(70vh * var(--ratio, 1000)));
 }
 
 .lightbox-item.is-active .lightbox-media img {
@@ -726,8 +720,6 @@ body.lightbox-open {
     bottom: 8px;
     width: 32px;
     height: 32px;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.55);
     color: white;
     place-items: center;
     pointer-events: none;
@@ -770,7 +762,7 @@ body.lightbox-open {
 }
 
 .lightbox-segment {
-    width: 22px;
+    width: var(--segment-width, 22px);
     height: 4px;
     background: rgba(255, 255, 255, 0.45);
 
@@ -780,7 +772,7 @@ body.lightbox-open {
 }
 
 /* Fixed to the viewport above the lightbox, like the segment bar. The close button of the zoom viewer takes the same
-   position, size and look. */
+   position and size; .lightbox-close then becomes a glass box of its own. */
 .lightbox-close,
 .pswp .pswp__button--close {
     position: fixed;
@@ -808,10 +800,25 @@ body.lightbox-open {
         outline: 2px solid white;
         outline-offset: -4px;
     }
+}
+
+.pswp .pswp__button--close .icon {
+    width: 24px;
+    height: 24px;
+}
+
+/* Flush in the top right corner: 44px wide, 44px high plus the top inset, which pushes the icon down. There is no inset
+   at the right edge. The visible box is the touch target. */
+.lightbox-close {
+    box-sizing: border-box;
+    top: 0;
+    right: 0;
+    height: calc(44px + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
 
     .icon {
-        width: 24px;
-        height: 24px;
+        width: 20px;
+        height: 20px;
     }
 }
 
@@ -925,16 +932,40 @@ body.lightbox-open {
     display: none;
 }
 
+.lightbox-arrow,
+.lightbox-close,
+.lightbox-zoom-hint {
+    background: var(--glass-background);
+    -webkit-backdrop-filter: var(--glass-backdrop-filter);
+    backdrop-filter: var(--glass-backdrop-filter);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .lightbox,
+    .lightbox-arrow,
+    .lightbox-close,
+    .lightbox-zoom-hint,
+    .row-title__glass::before {
+        background: var(--circle-background);
+    }
+
+    .timeline-band.is-stuck::before {
+        background: var(--band-separator), rgba(0, 0, 0, 0.55);
+    }
+}
+
+/* Glass boxes flush with the viewport edges, like the row title strips: --row-height high and 56px wide. At a notch the
+   box grows by its inset, which also moves the icon. */
 .lightbox-arrow {
+    box-sizing: border-box;
     position: fixed;
     z-index: 3501;
     top: 50%;
-    width: 44px;
-    height: 44px;
+    width: 56px;
+    height: var(--row-height);
     margin: 0;
     padding: 0;
     border: 0;
-    background: none;
     color: white;
     display: grid;
     place-items: center;
@@ -948,8 +979,8 @@ body.lightbox-open {
     }
 
     .icon {
-        width: 28px;
-        height: 28px;
+        width: 32px;
+        height: 32px;
     }
 }
 
@@ -958,30 +989,55 @@ body.lightbox-open {
 }
 
 .lightbox-arrow--previous {
-    left: calc(env(safe-area-inset-left) + 8px);
+    left: 0;
+    width: calc(56px + env(safe-area-inset-left));
+    padding-left: env(safe-area-inset-left);
 }
 
 .lightbox-arrow--next {
-    right: calc(env(safe-area-inset-right) + 8px);
+    right: 0;
+    width: calc(56px + env(safe-area-inset-right));
+    padding-right: env(safe-area-inset-right);
 }
 
-/* On mobile the arrows share the segment bar's row, one at each end of the bar, which is --segment-count segments of
-   22px with 3px between them. */
+/* On mobile the arrows sit in the row of the segment bar, flush with the viewport edges: 44px wide, from 16px above the
+   bar's center line down to the bottom edge, where padding-bottom keeps the icon centered on the bar. ::after raises
+   the touch target to 44px where the box is lower. The segment bar stands in the middle:
+   --segment-count segments with 3px between them, 22px wide or narrower when the bar would otherwise be wider than the
+   viewport minus both arrow zones (44px each, the notch at either side counted on both) and 8px of air at each side;
+   4px is the smallest. */
 @media (max-width: 800px), (orientation: landscape) and (max-height: 500px) {
+    .lightbox-segments {
+        --bar-max-width: calc(100vw - 2 * (44px + 8px + max(env(safe-area-inset-left), env(safe-area-inset-right))));
+        --segment-width: clamp(4px, calc((var(--bar-max-width) - (var(--segment-count) - 1) * 3px) / var(--segment-count)), 22px);
+    }
+
     .lightbox-arrow {
         top: auto;
-        bottom: calc(var(--segments-bottom) - 20px);
+        bottom: 0;
+        height: calc(var(--segments-bottom) + 2px + 16px);
+        padding-bottom: calc(var(--segments-bottom) + 2px - 16px);
         transform: none;
+
+        &::after {
+            content: "";
+            position: absolute;
+            inset: auto 0 0;
+            height: max(100%, 44px);
+        }
+
+        .icon {
+            width: 20px;
+            height: 20px;
+        }
     }
 
     .lightbox-arrow--previous {
-        left: auto;
-        right: calc(50% + (var(--segment-count) * 25px - 3px) / 2);
+        width: calc(44px + env(safe-area-inset-left));
     }
 
     .lightbox-arrow--next {
-        right: auto;
-        left: calc(50% + (var(--segment-count) * 25px - 3px) / 2);
+        width: calc(44px + env(safe-area-inset-right));
     }
 }
 
@@ -1127,6 +1183,11 @@ a.cell[href^="http"] {
         --text-max-months: 2;
         --row-height: 240px;
         --title-bar-height: 26px;
+        /* The gallery's media slides stand between a 12px margin at the top and the row of segment bar and arrows (the
+           arrow boxes, at least 44px high with their touch target) with 8px of air above it. dvh follows the toolbars,
+           see .lightbox-item. */
+        --bottom-reserve: calc(max(var(--segments-bottom) + 2px + 16px, 44px) + 8px);
+        --available-height: calc(100dvh - 12px - env(safe-area-inset-top) - var(--bottom-reserve));
     }
 
     .timeline-band.is-stuck::before {
@@ -1180,13 +1241,14 @@ a.cell[href^="http"] {
 }
 
 /* The track scrolls sideways with one snap per slide, and the first and last slide get a margin that lets them center,
-   so the neighbors peek in at the edges. A media slide is as tall as the viewport, and its grid is centered between
-   the top margin and the segment bar zone (--available-height). script.js only passes --ratio (width / height); the
-   slide's width follows from it, and --natural-width (the file's own width) keeps the media from being scaled up.
-   Portrait: the media is up to 85vw wide and, together with --caption-budget for the caption below it, at most
-   --available-height high. Landscape: the media gets the full --available-height but leaves --caption-reserve of 94vw
-   for the caption column beside it, which then takes what is left, up to 14em. Only the active slide shows its caption,
-   above its neighbors. */
+   so the neighbors peek in at the edges. A media slide is as tall as the viewport, and its grid is three rows between
+   the top margin and the segment bar zone (--available-height): the media sits in the middle row, so every slide shares
+   one center line, and the caption starts in the row below it (portrait) or beside it (landscape). script.js only
+   passes --ratio (width / height); the slide's width follows from it, and --natural-width (the file's own width) keeps
+   the media from being scaled up. Portrait: the media is up to 85vw wide and leaves --caption-budget below it for the
+   caption. Landscape: the media gets the full --available-height but leaves --caption-reserve of 94vw for the caption
+   column beside it, which then takes what is left, up to 14em; a slide without a caption (no .has-caption, set by
+   script.js) has no column and no reserve. Only the active slide shows its caption, above its neighbors. */
 @media (max-width: 800px), (orientation: landscape) and (max-height: 500px) {
     .lightbox-track {
         gap: 10px;
@@ -1219,19 +1281,21 @@ a.cell[href^="http"] {
     }
 
     .lightbox-item:not(.is-page) {
-        /* dvh follows the toolbars, see .lightbox-item. */
-        --available-height: calc(100dvh - 12px - env(safe-area-inset-top) - var(--segments-bottom) - 4px - 12px);
         --caption-budget: 8em;
-        --slide-width: min(85vw, var(--natural-width, 85vw), calc((var(--available-height) - var(--caption-budget)) * var(--ratio, 1.7778)));
+        --slide-width: min(85vw, var(--natural-width, 85vw), calc((var(--available-height) - 2 * var(--caption-budget)) * var(--ratio, 1.7778)));
+        --media-height: calc(var(--slide-width) / var(--ratio, 1.7778));
         display: grid;
         grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
         justify-content: normal;
-        align-content: center;
         box-sizing: border-box;
-        padding-block: calc(12px + env(safe-area-inset-top)) calc(var(--segments-bottom) + 4px + 12px);
+        padding-block: calc(12px + env(safe-area-inset-top)) var(--bottom-reserve);
     }
 
     .lightbox-media {
+        grid-row: 2;
+        align-self: stretch;
+        width: auto;
         min-height: 0;
     }
 
@@ -1243,12 +1307,18 @@ a.cell[href^="http"] {
     }
 
     .lightbox-caption {
+        grid-row: 3;
+        align-self: start;
         width: max(100%, min(85vw, 22em));
-        max-height: calc(var(--caption-budget) - 10px);
+        max-height: calc((var(--available-height) - var(--media-height)) / 2 - 10px);
         overflow-y: auto;
         text-align: left;
         opacity: 0;
         visibility: hidden;
+    }
+
+    .lightbox-item:not(.has-caption) .lightbox-caption {
+        display: none;
     }
 
     .lightbox-item.is-active {
@@ -1272,6 +1342,10 @@ a.cell[href^="http"] {
     }
 }
 
+/* The caption column starts level with the media. --caption-offset pushes it down to 8px below the close button when
+   the media's top edge is higher: the media sits (--available-height - --media-height) / 2 below the 12px top margin.
+   It only applies if the centered slide reaches the close button's left edge (100vw - 44px): the overlap in px, times
+   1000, is clamped to the offset, so any overlap gives the full offset and none gives 0. */
 @media (orientation: landscape) and (max-height: 500px) {
     .lightbox-item:not(.is-page) {
         --caption-gap: 16px;
@@ -1279,16 +1353,25 @@ a.cell[href^="http"] {
         --media-width: min(var(--natural-width, 94vw), calc(var(--available-height) * var(--ratio, 1.7778)), calc(94vw - var(--caption-gap) - var(--caption-reserve)));
         --caption-width: min(14em, calc(94vw - var(--caption-gap) - var(--media-width)));
         --slide-width: calc(var(--media-width) + var(--caption-gap) + var(--caption-width));
+        --media-height: calc(var(--media-width) / var(--ratio, 1.7778));
+        --caption-offset: min(max(0px, calc(40px - (var(--available-height) - var(--media-height)) / 2)), max(0px, calc((50vw + var(--slide-width) / 2 - (100vw - 44px)) * 1000)));
         grid-template-columns: var(--media-width) var(--caption-width);
         column-gap: var(--caption-gap);
-        align-items: start;
+    }
+
+    .lightbox-item:not(.is-page):not(.has-caption) {
+        --caption-gap: 0px;
+        --caption-reserve: 0px;
+        --caption-width: 0px;
+        grid-template-columns: var(--media-width);
     }
 
     .lightbox-caption {
+        grid-column: 2;
+        grid-row: 2;
         width: auto;
-        align-self: center;
-        max-height: calc(var(--available-height) - 2 * 44px);
-        margin-top: 0;
+        max-height: calc(var(--media-height) - var(--caption-offset));
+        margin-top: var(--caption-offset);
     }
 }
 

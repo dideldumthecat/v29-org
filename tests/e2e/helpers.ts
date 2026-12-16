@@ -243,9 +243,11 @@ export async function expectBarFixed(page: Page, viewportWidth: number, viewport
     }
 }
 
-// Eine Medien-Slide nutzt die Höhe zwischen 12 px Rand oben und der Zone der Segmentleiste unten (24 + 4 + 12 px).
+// Eine Medien-Slide nutzt die Höhe zwischen 12 px Rand oben und der Zeile aus Segmentleiste und Pfeilen unten: die
+// Pfeil-Kästen reichen 44 px hoch (24 px Abstand der Leiste + 2 px bis zu ihrer Mitte + 16 px = 42 px, per Touch-Ziel
+// auf 44 px angehoben), darüber 8 px Luft.
 export const galleryTopMargin = 12;
-export const galleryBottomZone = 24 + 4 + 12;
+export const galleryBottomZone = 44 + 8;
 
 export const svgImage = (width: number, height: number, color: string) =>
     "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${color}"/></svg>`);
