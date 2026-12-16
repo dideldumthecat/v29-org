@@ -568,19 +568,6 @@ a:hover {
     }
 }
 
-.row-highlight {
-    background: gray;
-}
-
-.row-title.row-highlight {
-    background: none;
-    color: black;
-}
-
-.row-title.row-highlight .row-title__glass::before {
-    background: white;
-}
-
 .period {
     color: black;
     background: white;
@@ -1252,7 +1239,7 @@ a.cell[href^="http"] {
         gap: var(--title-bar-height) 0;
     }
 
-    /* Only the bar (glass strip and label) takes clicks, so the lanes below stay swipeable and tappable. */
+    /* The titles take no clicks, so the lanes below stay swipeable and tappable. */
     .timeline-titles {
         width: 100%;
         grid-auto-rows: calc(var(--title-bar-height) + var(--row-height));
@@ -1261,8 +1248,6 @@ a.cell[href^="http"] {
     }
 
     .row-title {
-        pointer-events: none;
-
         &::after {
             display: none;
         }
@@ -1271,13 +1256,11 @@ a.cell[href^="http"] {
     .row-title__glass::before {
         height: var(--title-bar-height);
         margin-bottom: calc(-1 * var(--title-bar-height));
-        pointer-events: auto;
     }
 
     .row-title__label {
         padding: 0 12px;
         line-height: var(--title-bar-height);
-        pointer-events: auto;
     }
 
     html {
@@ -1328,17 +1311,9 @@ a.cell[href^="http"] {
         backdrop-filter: var(--glass-backdrop-filter);
     }
 
-    .row-title.row-highlight .row-title__label {
-        background: white;
-    }
-
     @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
         .row-title__label {
             background: var(--circle-background);
-        }
-
-        .row-title.row-highlight .row-title__label {
-            background: white;
         }
     }
 

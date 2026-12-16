@@ -293,6 +293,17 @@ test.describe("Desktop-Timeline", () => {
         expect(separators.slice(0, -1).every(Boolean), "Trennlinie unter allen außer der letzten").toBe(true);
         expect(separators.at(-1), "keine Trennlinie unter der letzten").toBe(false);
     });
+
+    test("Klick auf einen Zeilentitel verändert nichts", async ({ page }) => {
+        await openTimeline(page);
+
+        const snapshot = () => page.evaluate(() => document.querySelector(".timeline-container")!.outerHTML);
+        const before = await snapshot();
+
+        await page.locator(".row-title__label").first().click();
+
+        expect(await snapshot()).toBe(before);
+    });
 });
 
 test.describe("Desktop-Timeline", () => {

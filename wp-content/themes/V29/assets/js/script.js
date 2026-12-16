@@ -739,18 +739,6 @@ window.addEventListener("load", () => {
 });
 
 // ------------------------------
-// Row highlight
-// ------------------------------
-const timelineRows = document.querySelectorAll(".timeline-row");
-
-document.querySelectorAll(".row-title").forEach((title, index) => {
-    title.addEventListener("click", () => {
-        [...timelineRows[index].children].forEach((cell) => cell.classList.toggle("row-highlight"));
-        title.classList.toggle("row-highlight");
-    });
-});
-
-// ------------------------------
 // Impressum und weitere Rechtstexte
 // ------------------------------
 function openLegal(name, opener) {

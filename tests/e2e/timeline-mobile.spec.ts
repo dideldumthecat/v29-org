@@ -127,6 +127,8 @@ for (const [name, viewport] of [
 
         test("Titeltext liegt über dem Glas und ist sichtbar", async ({ page }) => {
             await openTimeline(page);
+            // elementFromPoint überspringt Elemente mit pointer-events: none; für die Prüfung der Stapelreihenfolge wird das aufgehoben.
+            await page.addStyleTag({ content: ".timeline-titles, .row-title, .row-title__label, .row-title__glass::before { pointer-events: auto !important; }" });
 
             const rowCount = await page.locator(".row-title__glass").count();
 
