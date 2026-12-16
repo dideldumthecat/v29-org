@@ -218,19 +218,35 @@ window.addEventListener("resize", () => {
     centerActive("instant");
 });
 
-function openLightbox(mediaData, hash) {
+// Everything on the page except the lightbox, its controls and the zoom viewer is inert while the lightbox is open, so
+// focus and Tab stay in the gallery.
+function setPageInert(inert) {
+    document.querySelectorAll("body > :not(#lightbox, #lightbox-segments, #lightbox-close, #lightbox-arrows, .pswp)").forEach((element) => {
+        element.inert = inert;
+    });
+}
+
+// The element that opened the lightbox gets the focus back when it closes.
+let lightboxOpener = null;
+
+function openLightbox(mediaData, hash, opener = document.activeElement) {
     mediaList = mediaData;
     activeIndex = 0;
 
     renderCarousel();
 
     // The history entry lets the back gesture close the lightbox instead of leaving the page.
-    if (!isLightboxOpen()) history.pushState({ v29Lightbox: true }, "", hash ? "#" + hash : undefined);
+    if (!isLightboxOpen()) {
+        lightboxOpener = opener;
+        history.pushState({ v29Lightbox: true }, "", hash ? "#" + hash : undefined);
+    }
 
     lightbox.style.display = "flex";
     closeButton.hidden = false;
     lightbox.scrollTop = 0;
     document.body.classList.add("lightbox-open");
+    setPageInert(true);
+    lightbox.focus({ preventScroll: true });
 }
 
 function hideLightbox() {
@@ -240,6 +256,9 @@ function hideLightbox() {
     arrows.hidden = true;
     closeButton.hidden = true;
     document.body.classList.remove("lightbox-open");
+    setPageInert(false);
+    lightboxOpener?.focus({ preventScroll: true });
+    lightboxOpener = null;
 }
 
 // While the lightbox's own history entry is current, closing steps back out of it and popstate hides the lightbox,
@@ -276,6 +295,12 @@ document.addEventListener("keydown", (event) => {
 closeButton.addEventListener("click", closeLightbox);
 previousSlideButton.addEventListener("click", () => activeIndex > 0 && goToSlide(activeIndex - 1));
 nextSlideButton.addEventListener("click", () => activeIndex < mediaList.length - 1 && goToSlide(activeIndex + 1));
+
+// A click with mouse or finger (detail > 0) moves the focus to the lightbox; otherwise a key pressed afterwards would show
+// the focus ring on the button. Tab then continues with the next control after the lightbox.
+for (const button of [previousSlideButton, nextSlideButton]) {
+    button.addEventListener("click", (event) => event.detail > 0 && lightbox.focus({ preventScroll: true }));
+}
 
 // ------------------------------
 // Zoom viewer
@@ -511,7 +536,7 @@ document.querySelectorAll(".thumbnail").forEach((el) => {
         e.stopPropagation();
 
         const media = JSON.parse(el.dataset.media);
-        openLightbox(media);
+        openLightbox(media, undefined, el);
     });
 });
 
@@ -728,16 +753,16 @@ document.querySelectorAll(".row-title").forEach((title, index) => {
 // ------------------------------
 // Impressum und weitere Rechtstexte
 // ------------------------------
-function openLegal(name) {
+function openLegal(name, opener) {
     const template = document.getElementById("legal-" + name);
 
-    if (template) openLightbox([{ format: "page", html: template.innerHTML, title: template.dataset.title }], name);
+    if (template) openLightbox([{ format: "page", html: template.innerHTML, title: template.dataset.title }], name, opener);
 }
 
 document.querySelectorAll("[data-legal]").forEach((link) => {
     link.addEventListener("click", (event) => {
         event.preventDefault();
-        openLegal(link.dataset.legal);
+        openLegal(link.dataset.legal, link);
     });
 });
 

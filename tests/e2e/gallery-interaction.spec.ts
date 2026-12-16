@@ -612,3 +612,210 @@ test.describe("Galerie: Zoomleiste und Schließen-Button auf Touch-Geräten", ()
         await expect.poll(() => historyState(page), { message: "genau ein Verlaufsschritt zurück" }).toEqual({ v29Lightbox: true });
     });
 });
+
+test.describe("Galerie Desktop: Fokusring der Pfeile", () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+
+    const focusState = (page: Page) =>
+        page.evaluate(() => {
+            const element = document.activeElement as HTMLElement;
+
+            return {
+                id: element.id,
+                insideLightbox: element.closest("#lightbox") !== null,
+                focusVisible: element.matches(":focus-visible"),
+                outlineStyle: getComputedStyle(element).outlineStyle
+            };
+        });
+
+    test("Nach Mausklick liegt der Fokus in der Lightbox ohne Ring; Pfeiltasten blättern, Tab geht zum nächsten Bedienelement der Galerie, Esc schließt", async ({ page }) => {
+        test.skip(test.info().project.name === "webkit", "Tab fokussiert in WebKit keine Buttons");
+
+        await openSyntheticGallery(page, syntheticMedia(5));
+
+        await nextArrow(page).click();
+        await expectActiveSlide(page, 1);
+        expect(await focusState(page)).toMatchObject({ id: "lightbox", insideLightbox: true, focusVisible: false, outlineStyle: "none" });
+        expect(await nextArrow(page).evaluate((element) => getComputedStyle(element).outlineStyle), "kein Ring am Pfeil").toBe("none");
+
+        await page.keyboard.press("ArrowRight");
+        await expectActiveSlide(page, 2);
+        expect(await focusState(page)).toMatchObject({ id: "lightbox", outlineStyle: "none" });
+
+        await nextArrow(page).click();
+        await expectActiveSlide(page, 3);
+        await previousArrow(page).click();
+        await expectActiveSlide(page, 2);
+        expect(await focusState(page)).toMatchObject({ id: "lightbox", insideLightbox: true, focusVisible: false, outlineStyle: "none" });
+
+        await page.keyboard.press("Tab");
+        expect(await focusState(page), "Tab landet in der Galerie, nicht in der Timeline").toMatchObject({ id: "lightbox-close", focusVisible: true });
+        await page.keyboard.press("Tab");
+        expect(await focusState(page)).toMatchObject({ id: "lightbox-previous", focusVisible: true, outlineStyle: "solid" });
+        await page.keyboard.press("Tab");
+        expect(await focusState(page)).toMatchObject({ id: "lightbox-next", focusVisible: true, outlineStyle: "solid" });
+
+        await page.keyboard.press("Enter");
+        await expectActiveSlide(page, 3);
+        expect(await focusState(page), "Tastenbedienung behält Fokus und Ring").toMatchObject({ id: "lightbox-next", focusVisible: true, outlineStyle: "solid" });
+
+        await page.keyboard.press("Escape");
+        await expect(lightbox(page)).toBeHidden();
+    });
+
+    test("Mausklick auf den Pfeil, dann Esc schließt die Galerie", async ({ page }) => {
+        await openSyntheticGallery(page, syntheticMedia(3));
+
+        await nextArrow(page).click();
+        await page.keyboard.press("Escape");
+        await expect(lightbox(page)).toBeHidden();
+    });
+});
+
+test.describe("Galerie Desktop: Fokus bleibt in der Galerie (inert)", () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+
+    const pageFocusables = "main a[href], main button, footer a[href], footer button";
+    const galleryParts = "#lightbox, #lightbox-segments, #lightbox-close, #lightbox-arrows";
+
+    const focusedPart = (page: Page) =>
+        page.evaluate((galleryParts) => {
+            const element = document.activeElement as HTMLElement;
+
+            return element === document.body ? "body" : element.closest(galleryParts) ? element.id || "gallery" : `outside: ${element.tagName} ${element.className}`;
+        }, galleryParts);
+
+    test("Bei offener Galerie sind Seitenbereiche inert, Tab und Shift+Tab bleiben in der Galerie; nach dem Schließen ist alles wieder fokussierbar", async ({ page }) => {
+        await openTimeline(page);
+        expect(await page.locator(pageFocusables).count(), "es gibt Timeline-Elemente, die sonst fokussierbar wären").toBeGreaterThan(0);
+
+        await openSyntheticGallery(page, syntheticMedia(4));
+
+        const inertState = await page.evaluate((galleryParts) => [...document.body.children].map((element) => ({ name: element.id || element.tagName.toLowerCase(), inert: (element as HTMLElement).inert, gallery: element.matches(galleryParts) })), galleryParts);
+
+        for (const child of inertState) expect(child.inert, `${child.name}: inert genau dann, wenn nicht Teil der Galerie`).toBe(!child.gallery);
+
+        const visited = new Set<string>();
+
+        await nextArrow(page).click();
+        await expectActiveSlide(page, 1);
+
+        // Tab fokussiert in WebKit keine Buttons; die Inert-Prüfungen davor und danach laufen in allen Browsern.
+        for (const key of test.info().project.name === "webkit" ? [] : ["Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"]) {
+            await page.keyboard.press(key);
+            const part = await focusedPart(page);
+
+            expect(part, `Fokus nach ${key}`).not.toMatch(/^outside/);
+            visited.add(part);
+        }
+
+        if (test.info().project.name !== "webkit") for (const id of ["lightbox-close", "lightbox-previous", "lightbox-next"]) expect(visited, `${id} per Tab erreichbar`).toContain(id);
+
+        const focusable = await page.evaluate((selector) => {
+            const element = document.querySelector(selector) as HTMLElement;
+
+            element.focus();
+
+            return document.activeElement === element;
+        }, pageFocusables);
+
+        expect(focusable, "Timeline-Element nimmt bei offener Galerie keinen Fokus").toBe(false);
+
+        await page.keyboard.press("Escape");
+        await expect(lightbox(page)).toBeHidden();
+        expect(await page.locator("[inert]").count(), "kein inert mehr").toBe(0);
+
+        const focusableAgain = await page.evaluate((selector) => {
+            const element = document.querySelector(selector) as HTMLElement;
+
+            element.focus();
+
+            return document.activeElement === element;
+        }, pageFocusables);
+
+        expect(focusableAgain, "Timeline-Element nach dem Schließen wieder fokussierbar").toBe(true);
+    });
+
+    test("Der Zoom-Viewer öffnet und lässt sich bei inerter Seite bedienen", async ({ page }) => {
+        await openSyntheticGallery(page, syntheticMedia(2));
+        await openViewer(page);
+
+        expect(await viewer(page).evaluate((element) => (element as HTMLElement).inert), "Viewer nicht inert").toBe(false);
+        await zoomInButton(page).click();
+        await expect(zoomDisplay(page)).not.toHaveText("");
+        await page.keyboard.press("Tab");
+        expect(await page.evaluate(() => (document.activeElement as HTMLElement).closest("main, footer")), "Tab im Viewer landet nicht in der Seite").toBeNull();
+    });
+});
+
+test.describe("Galerie Desktop: Fokus beim Öffnen und Schließen", () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+
+    const legalLink = (page: Page) => page.locator('a[data-legal="impressum"]');
+    const scrollY = (page: Page) => page.evaluate(() => scrollY);
+    const focusState = (page: Page) =>
+        page.evaluate(() => {
+            const element = document.activeElement as HTMLElement;
+
+            return { id: element.id, tag: element.tagName, legal: element.dataset.legal ?? "", focusVisible: element.matches(":focus-visible"), outlineStyle: getComputedStyle(element).outlineStyle };
+        });
+
+    test("Impressum-Link per Tastatur: Enter öffnet mit Fokus im Container, Esc gibt den Fokus an den Link zurück, ohne Scrollsprung", async ({ page }) => {
+        await openTimeline(page);
+        await legalLink(page).scrollIntoViewIfNeeded();
+
+        const before = await scrollY(page);
+
+        await legalLink(page).focus();
+        await page.keyboard.press("Enter");
+        await expect(lightbox(page)).toBeVisible();
+        expect(await focusState(page)).toMatchObject({ id: "lightbox", outlineStyle: "none" });
+
+        await page.keyboard.press("Escape");
+        await expect(lightbox(page)).toBeHidden();
+        expect(await focusState(page), "Fokus wieder auf dem Link, per Tastatur mit Ring").toMatchObject({ tag: "A", legal: "impressum", focusVisible: true });
+        expect(await scrollY(page), "kein Scrollsprung").toBe(before);
+    });
+
+    test("Impressum-Link per Mausklick: Fokus im Container, Schließen per X gibt ihn dem Link zurück, ohne Ring und ohne Scrollsprung", async ({ page }) => {
+        await openTimeline(page);
+        await legalLink(page).scrollIntoViewIfNeeded();
+
+        const before = await scrollY(page);
+
+        await legalLink(page).click();
+        await expect(lightbox(page)).toBeVisible();
+        expect(await focusState(page)).toMatchObject({ id: "lightbox", outlineStyle: "none" });
+
+        await closeButton(page).click();
+        await expect(lightbox(page)).toBeHidden();
+        expect(await focusState(page)).toMatchObject({ tag: "A", legal: "impressum", focusVisible: false, outlineStyle: "none" });
+        expect(await scrollY(page), "kein Scrollsprung").toBe(before);
+    });
+
+    test("Klick auf den Hintergrund schließt und gibt den Fokus ebenfalls zurück", async ({ page }) => {
+        await openTimeline(page);
+        await legalLink(page).scrollIntoViewIfNeeded();
+        await legalLink(page).click();
+        await expect(lightbox(page)).toBeVisible();
+
+        await page.mouse.click(5, 450);
+        await expect(lightbox(page)).toBeHidden();
+        expect(await focusState(page)).toMatchObject({ tag: "A", legal: "impressum" });
+    });
+
+    test("Thumbnail per Mausklick: Fokus im Container; die Thumbnails sind nicht fokussierbar, beim Schließen passiert nichts weiter", async ({ page }) => {
+        await openTimeline(page);
+
+        const thumbnail = page.locator("img.thumbnail").first();
+
+        expect(await thumbnail.evaluate((element) => (element as HTMLElement).tabIndex), "Thumbnail nicht fokussierbar").toBe(-1);
+        await thumbnail.evaluate((element) => (element as HTMLElement).click());
+        await expect(lightbox(page)).toBeVisible();
+        expect(await focusState(page)).toMatchObject({ id: "lightbox" });
+
+        await page.keyboard.press("Escape");
+        await expect(lightbox(page)).toBeHidden();
+        await expect.poll(async () => (await focusState(page)).tag, { message: "Fokus fällt auf body zurück" }).toBe("BODY");
+    });
+});

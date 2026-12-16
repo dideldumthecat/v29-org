@@ -563,6 +563,10 @@ a:hover {
     backdrop-filter: blur(40px) saturate(60%);
 }
 
+.lightbox:focus-visible {
+    outline: none;
+}
+
 /* Lock page scrolling while the lightbox is open (class toggled in script.js). */
 body.lightbox-open {
     overflow: hidden;
