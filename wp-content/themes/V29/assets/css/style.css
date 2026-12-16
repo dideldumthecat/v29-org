@@ -1225,7 +1225,8 @@ a.cell[href^="http"] {
 
 /* Without a title column, each row gets a full-width title bar above its lane: the grid's row gap and the
    container's top padding leave room for the bars. Each .row-title spans bar and lane, so the bar sticks below
-   the band through the desktop rules for the glass and the label. */
+   the band through the desktop rules for the glass and the label, and leaves with the end of its row. The block
+   below it stacks the bars instead. */
 @media (max-width: 800px), (orientation: landscape) and (max-height: 500px) {
     :root {
         --month-width: 200px;
@@ -1286,6 +1287,67 @@ a.cell[href^="http"] {
 
     .row-title {
         scroll-snap-align: start;
+    }
+}
+
+/* In portrait, and in landscape above 500px of height, the bars stack under the band: once a row has passed, its bar
+   stays, and the bar of the next row sticks below it. In landscape below 500px every bar leaves with its row (see
+   above), as the stack would take the room of the lanes there. Only media queries switch between the two, so a
+   rotation needs no further handling.
+   .row-title has no box here, so its children are grid items of .timeline-titles: the glass span is the row's box
+   (bar and lane, the snap target), and the label is the bar. Every bar spans all rows of the column, which makes the
+   whole column its sticky area. --row-number (1-based, set in views/index.twig) puts it at its row, and stacks the
+   bars: bar n sticks n - 1 bar heights below the band and ends n - 1 bar heights above the end of the column, so the
+   pinned bars form one stack under the band that leaves with the last row. */
+@media (max-width: 800px) and (orientation: portrait), (max-width: 800px) and (min-height: 501px) {
+    .row-title {
+        display: contents;
+    }
+
+    .row-title__glass {
+        position: static;
+        overflow: visible;
+        grid-column: 1;
+        grid-row: var(--row-number);
+
+        &::before {
+            display: none;
+        }
+    }
+
+    .row-title__label {
+        top: calc(var(--band-height) + (var(--row-number) - 1) * var(--title-bar-height));
+        grid-column: 1;
+        grid-row: 1 / span var(--row-count);
+        align-self: start;
+        box-sizing: border-box;
+        height: var(--title-bar-height);
+        margin-block: calc((var(--row-number) - 1) * (var(--title-bar-height) + var(--row-height))) calc((var(--row-count) - var(--row-number)) * var(--title-bar-height));
+        background: var(--glass-background);
+        -webkit-backdrop-filter: var(--glass-backdrop-filter);
+        backdrop-filter: var(--glass-backdrop-filter);
+    }
+
+    .row-title.row-highlight .row-title__label {
+        background: white;
+    }
+
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+        .row-title__label {
+            background: var(--circle-background);
+        }
+
+        .row-title.row-highlight .row-title__label {
+            background: white;
+        }
+    }
+
+    /* The row snaps below the bars stacked above it: its own bar is the last one of the stack. The bottom margin takes
+       back what the top margin adds, so the snap area keeps the size of the row; one that is taller than the viewport
+       would turn snapping off. */
+    .row-title__glass {
+        scroll-snap-align: start;
+        scroll-margin-block: calc((var(--row-number) - 1) * var(--title-bar-height)) calc((1 - var(--row-number)) * var(--title-bar-height));
     }
 }
 

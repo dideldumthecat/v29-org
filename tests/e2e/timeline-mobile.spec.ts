@@ -10,7 +10,7 @@ test.describe("Mobile-Timeline", () => {
         expect(await lengthOf(section(page), "var(--month-width)")).toBe(200);
         expect(await lengthOf(section(page), "var(--label-width)")).toBe(0);
 
-        const titleRects = await page.locator(".row-title").evaluateAll((titles) => titles.map((title) => title.getBoundingClientRect()).map(({ top, height, left, width }) => ({ top, height, left, width })));
+        const titleRects = await page.locator(".row-title__glass").evaluateAll((titles) => titles.map((title) => title.getBoundingClientRect()).map(({ top, height, left, width }) => ({ top, height, left, width })));
         const bandBottom = (await rectOf(band(page))).bottom;
         const containerRect = await rectOf(container(page));
 
@@ -46,12 +46,12 @@ test.describe("Mobile-Timeline", () => {
         await scrollToSectionOffset(page, 100);
         await scrollContainerTo(page, 0);
 
-        const titleLeftBefore = (await rectOf(page.locator(".row-title").first())).left;
+        const titleLeftBefore = (await rectOf(page.locator(".row-title__label").first())).left;
 
         await scrollContainerTo(page, 600);
 
         await expect(async () => {
-            expect((await rectOf(page.locator(".row-title").first())).left, "Titelleiste verschiebt sich nicht").toBe(titleLeftBefore);
+            expect((await rectOf(page.locator(".row-title__label").first())).left, "Titelleiste verschiebt sich nicht").toBe(titleLeftBefore);
 
             const yearLefts = await page.locator(".year:not(.year-compressed) > span").evaluateAll((spans) => spans.map((span) => span.getBoundingClientRect().left));
 
@@ -98,9 +98,17 @@ test.describe("Mobile-Timeline", () => {
     });
 });
 
+// Gestapelt wird nur ohne Querformat-Regel; dann hat .row-title keine eigene Box.
+const barsStacked = (page: Page) => page.evaluate(() => getComputedStyle(document.querySelector(".row-title")!).display === "contents");
+
+// Höhe der gestapelten Leisten über Zeile rowIndex: gestapelt die rowIndex Leisten davor, sonst 0.
+const stackAbove = async (page: Page, rowIndex: number) => ((await barsStacked(page)) ? rowIndex * (await lengthOf(section(page), "var(--title-bar-height)")) : 0);
+
+// Scrollposition, an der Zeile rowIndex einrastet: ihre Box beginnt unter dem Band und den gestapelten Leisten davor.
 const rowSnapTop = async (page: Page, rowIndex: number) =>
-    (await page.evaluate((rowIndex) => document.querySelectorAll(".row-title")[rowIndex].getBoundingClientRect().top + window.scrollY, rowIndex)) -
-    (await lengthOf(section(page), "var(--band-height)"));
+    (await page.evaluate((rowIndex) => document.querySelectorAll(".row-title__glass")[rowIndex].getBoundingClientRect().top + window.scrollY, rowIndex)) -
+    (await lengthOf(section(page), "var(--band-height)")) -
+    (await stackAbove(page, rowIndex));
 
 for (const [name, viewport] of [
     ["Hochformat 390 × 844", { width: 390, height: 844 }],
@@ -114,13 +122,13 @@ for (const [name, viewport] of [
 
             expect(await lengthOf(section(page), "var(--month-width)")).toBe(200);
             expect(await lengthOf(section(page), "var(--label-width)")).toBe(0);
-            expect((await rectOf(page.locator(".row-title").first())).width).toBe(viewport.width);
+            expect((await rectOf(page.locator(".row-title__glass").first())).width).toBe(viewport.width);
         });
 
         test("Titeltext liegt über dem Glas und ist sichtbar", async ({ page }) => {
             await openTimeline(page);
 
-            const rowCount = await page.locator(".row-title").count();
+            const rowCount = await page.locator(".row-title__glass").count();
 
             for (let rowIndex = 0; rowIndex < rowCount; rowIndex++) {
                 await scrollPageTo(page, await rowSnapTop(page, rowIndex));
@@ -141,7 +149,7 @@ for (const [name, viewport] of [
                     expect(topmost, `Titel ${rowIndex} wird vom Glas überdeckt`).toBe(true);
 
                     const labelRect = await rectOf(page.locator(".row-title__label").nth(rowIndex));
-                    const barRect = await rectOf(page.locator(".row-title").nth(rowIndex));
+                    const barRect = await rectOf(page.locator(".row-title__glass").nth(rowIndex));
 
                     // Auch an einer Stelle der Leiste ohne Text greift das Label, nicht Glas oder Spur.
                     const barCenterHit = await page.evaluate(
@@ -156,34 +164,100 @@ for (const [name, viewport] of [
             }
         });
 
-        test("Titelleiste klebt unter dem Band, solange ihre Zeile teilweise sichtbar ist", async ({ page }) => {
-            await openTimeline(page);
-            // Das Einrasten würde die halb ausgeschobene Position sofort korrigieren.
-            await page.addStyleTag({ content: "html { scroll-snap-type: none !important; }" });
+        const portrait = viewport.height > viewport.width;
 
-            const bandHeight = await lengthOf(section(page), "var(--band-height)");
-            const rowPitch = (await lengthOf(section(page), "var(--title-bar-height)")) + (await lengthOf(section(page), "var(--row-height)"));
-            const rowIndex = 2;
+        if (!portrait) {
+            test("Querformat: nicht gestapelt, nur die Leiste der aktuellen Zeile liegt unter dem Band, die Spur der letzten Zeile ist vollständig sichtbar", async ({ page }) => {
+                await openTimeline(page);
+                // Das Einrasten würde die halb ausgeschobene Position sofort korrigieren.
+                await page.addStyleTag({ content: "html { scroll-snap-type: none !important; }" });
 
-            await scrollPageTo(page, (await rowSnapTop(page, rowIndex)) + rowPitch / 2);
+                expect(await barsStacked(page), "kein Stapel im Querformat").toBe(false);
 
-            await expect(async () => {
-                const rowRect = await rectOf(page.locator(".row-title").nth(rowIndex));
-                const labelRect = await rectOf(page.locator(".row-title__label").nth(rowIndex));
-                const previousLabelRect = await rectOf(page.locator(".row-title__label").nth(rowIndex - 1));
+                const bandHeight = await lengthOf(section(page), "var(--band-height)");
+                const rowPitch = (await lengthOf(section(page), "var(--title-bar-height)")) + (await lengthOf(section(page), "var(--row-height)"));
+                const rowCount = await page.locator(".row-title__label").count();
+                const labelRects = () => page.locator(".row-title__label").evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect()).map(({ top, bottom }) => ({ top, bottom })));
 
-                expect(rowRect.top, "Zeile ist halb oben ausgeschoben").toBeLessThan(bandHeight - rowPitch / 4);
-                expectNear(labelRect.top, bandHeight, 1, "Leiste klebt unter dem Band");
-                expect(previousLabelRect.bottom, "Leiste der Vorgängerzeile ist ausgeschoben").toBeLessThanOrEqual(bandHeight + 1);
+                // Zeile 3 (Index 2) ist halb oben ausgeschoben: Ihre Leiste klebt unter dem Band, die beiden davor sind weg.
+                await scrollPageTo(page, (await rowSnapTop(page, 2)) + rowPitch / 2);
 
-                const topmostIsLabel = await page.evaluate(
-                    ({ x, y }) => document.elementFromPoint(x, y)?.closest(".row-title__label") !== null,
-                    { x: viewport.width / 2, y: labelRect.top + labelRect.height / 2 }
-                );
+                await expect(async () => {
+                    const rects = await labelRects();
 
-                expect(topmostIsLabel, "Label ist an der geklebten Stelle sichtbar").toBe(true);
-            }).toPass();
-        });
+                    expectNear(rects[2].top, bandHeight, 1, "Leiste der aktuellen Zeile unter dem Band");
+                    expect(rects[0].bottom, "Leiste 0 ist weg").toBeLessThanOrEqual(bandHeight + 1);
+                    expect(rects[1].bottom, "Leiste 1 ist weg").toBeLessThanOrEqual(bandHeight + 1);
+                    expect(rects[3].top, "nächste Leiste liegt an ihrer Zeile, unter der aktuellen").toBeGreaterThanOrEqual(rects[2].bottom - 1);
+                }).toPass();
+
+                // Letzte Zeile: Sie rastet direkt unter dem Band ein, ihre Spur endet über den Controls.
+                await scrollPageTo(page, await rowSnapTop(page, rowCount - 1));
+
+                await expect(async () => {
+                    const rects = await labelRects();
+                    const lastRow = await rectOf(page.locator(".row-title__glass").last());
+                    const controlsRect = await rectOf(controls(page));
+
+                    expectNear(lastRow.top, bandHeight, 1, "letzte Zeile direkt unter dem Band");
+                    expectNear(rects[rowCount - 1].top, bandHeight, 1, "ihre Leiste direkt unter dem Band");
+                    expect(lastRow.bottom, "Spur der letzten Zeile endet über den Controls").toBeLessThanOrEqual(controlsRect.top + 1);
+                    for (let index = 0; index < rowCount - 1; index++) expect(rects[index].bottom, `Leiste ${index} ist weg`).toBeLessThanOrEqual(bandHeight + 1);
+                }).toPass();
+            });
+        }
+
+        if (portrait) {
+            test("Titelleisten stapeln sich unter dem Band: jede bleibt nach ihrer Zeile haften, die nächste setzt sich darunter", async ({ page }) => {
+
+                await openTimeline(page);
+                // Das Einrasten würde die halb ausgeschobene Position sofort korrigieren.
+                await page.addStyleTag({ content: "html { scroll-snap-type: none !important; }" });
+                // elementFromPoint überspringt Elemente mit pointer-events: none; für die Prüfung der Stapelreihenfolge wird das aufgehoben.
+                await page.addStyleTag({ content: ".timeline-titles, .row-title, .row-title__label, .row-title__glass::before { pointer-events: auto !important; }" });
+
+                const bandHeight = await lengthOf(section(page), "var(--band-height)");
+                const barHeight = await lengthOf(section(page), "var(--title-bar-height)");
+                const rowPitch = barHeight + (await lengthOf(section(page), "var(--row-height)"));
+                const rowCount = await page.locator(".row-title__label").count();
+                const labelTops = () => page.locator(".row-title__label").evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect().top));
+
+                // Zeile 3 (Index 2) ist halb oben ausgeschoben: Die Leisten 1 und 2 stehen unter dem Band, die von Zeile 3 direkt darunter.
+                await scrollPageTo(page, (await rowSnapTop(page, 2)) + 2 * barHeight + rowPitch / 2);
+
+                await expect(async () => {
+                    const tops = await labelTops();
+
+                    for (const index of [0, 1, 2]) expectNear(tops[index], bandHeight + index * barHeight, 1, `Leiste ${index} im Stapel`);
+                    expectNear(tops[3], (await rectOf(page.locator(".row-title__glass").nth(3))).top, 1, "Leiste der nächsten Zeile bleibt an ihrer Zeile");
+                    expect(tops[3], "Leiste 3 liegt unter dem Stapel").toBeGreaterThanOrEqual(bandHeight + 3 * barHeight - 1);
+
+                    for (const index of [0, 1, 2]) {
+                        const label = await rectOf(page.locator(".row-title__label").nth(index));
+                        const topmost = await page.evaluate(
+                            ({ x, y }) => document.elementFromPoint(x, y)?.closest(".row-title__label") !== null,
+                            { x: viewport.width / 2, y: label.top + label.height / 2 }
+                        );
+
+                        expect(topmost, `Leiste ${index} im Stapel ist sichtbar und klickbar`).toBe(true);
+                        expect(label.height, `Leiste ${index}: Höhe`).toBe(barHeight);
+                    }
+                }).toPass();
+
+                // Am Ende der Spalte wandert der Stapel gemeinsam hinaus; die Abstände bleiben.
+                await scrollPageTo(page, (await rowSnapTop(page, rowCount - 1)) + (rowCount - 1) * barHeight + rowPitch - barHeight / 2);
+
+                await expect(async () => {
+                    const tops = await labelTops();
+                    const columnBottom = (await rectOf(page.locator(".timeline-titles"))).bottom;
+
+                    tops.forEach((top, index) => {
+                        if (index) expectNear(top - tops[index - 1], barHeight, 1, `Leiste ${index}: Abstand zur Leiste davor`);
+                    });
+                    expect(tops[rowCount - 1] + barHeight, "letzte Leiste endet in der Spalte").toBeLessThanOrEqual(columnBottom + 1);
+                }).toPass();
+            });
+        }
 
         test("Medien in der Spur bleiben antippbar, auch direkt unter der Titelleiste", async ({ page }) => {
             await openTimeline(page);
@@ -203,7 +277,7 @@ for (const [name, viewport] of [
             await expect(page.locator("#lightbox")).toBeVisible();
         });
 
-        test("Zeile rastet mit ihrer Titelleiste unter dem Band ein", async ({ page }) => {
+        test("Zeile rastet mit ihrer Titelleiste unter dem Band und den gestapelten Leisten davor ein", async ({ page }) => {
             await openTimeline(page);
 
             const bandHeight = await lengthOf(section(page), "var(--band-height)");
@@ -214,7 +288,10 @@ for (const [name, viewport] of [
                 await scrollPageTo(page, (await rowSnapTop(page, rowIndex)) + nearby);
 
                 await expect(async () => {
-                    expectNear((await rectOf(page.locator(".row-title").nth(rowIndex))).top, bandHeight, 1, `Titelleiste ${rowIndex} unter dem Band`);
+                    const expectedTop = bandHeight + (await stackAbove(page, rowIndex));
+
+                    expectNear((await rectOf(page.locator(".row-title__glass").nth(rowIndex))).top, expectedTop, 1, `Zeile ${rowIndex} unter dem Band und den gestapelten Leisten davor`);
+                    expectNear((await rectOf(page.locator(".row-title__label").nth(rowIndex))).top, expectedTop, 1, `Leiste ${rowIndex} direkt über ihrer Spur`);
                     await expect(band(page)).toHaveClass(/is-stuck/);
                 }).toPass();
             }
@@ -270,15 +347,16 @@ test.describe("Querformat: Zeilenhöhe, Controls, Safe Areas", () => {
             await scrollPageTo(page, await rowSnapTop(page, rowIndex));
 
             await expect(async () => {
-                const titleRect = await rectOf(page.locator(".row-title").nth(rowIndex));
+                const titleRect = await rectOf(page.locator(".row-title__glass").nth(rowIndex));
                 const controlsRect = await rectOf(controls(page));
+                const stackHeight = await stackAbove(page, rowIndex);
 
-                expectNear(titleRect.top, bandHeight, 1, `Titelleiste ${rowIndex} unter dem Band`);
+                expectNear(titleRect.top, bandHeight + stackHeight, 1, `Zeile ${rowIndex} unter dem Band und dem Stapel`);
                 expectNear(titleRect.height, titleBarHeight + expectedLane, 1, `Zeilenbox ${rowIndex}`);
                 expectNear(viewportHeight - controlsRect.bottom, 12, 1, "Controls-Abstand zum unteren Rand");
 
                 if (laneFitsAboveControls) {
-                    expectNear(titleRect.bottom, controlsRect.top, 1, "Zeile füllt den Bereich bis zu den Controls");
+                    expectNear(titleRect.bottom - stackHeight, controlsRect.top, 1, "Zeile füllt den Bereich bis zu den Controls, abzüglich des Stapels");
                 }
             }).toPass();
         }
