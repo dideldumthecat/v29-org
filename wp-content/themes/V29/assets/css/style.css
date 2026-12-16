@@ -711,7 +711,8 @@ body.lightbox-open {
 
 .lightbox-content iframe {
     display: block;
-    width: 100%;
+    width: calc(100% + 40px);
+    margin-inline: -20px;
     border: 0;
 }
 
@@ -1364,6 +1365,10 @@ a.cell[href^="http"] {
         max-width: none;
         scroll-snap-align: center;
         scroll-snap-stop: always;
+    }
+
+    .lightbox-item.is-page {
+        --slide-width: min(96vw, 720px);
     }
 
     .lightbox-item:not(.is-page) {

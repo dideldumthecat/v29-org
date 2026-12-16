@@ -70,22 +70,16 @@ test.describe("Galerie mobil (Hochformat)", () => {
         await expect(segmentBar(page)).toBeHidden();
     });
 
-    test("Seiten-Slide: iframe in voller Inhaltsbreite, vertikales Scrollen wechselt die Slide nicht", async ({ page }) => {
+    test("Seiten-Slide: iframe so breit wie die Slide, vertikales Scrollen wechselt die Slide nicht", async ({ page }) => {
         await openGallery(page, ["pageWithIframe", "image"]);
 
-        const widths = await page.evaluate(() => {
-            const content = document.querySelector(".lightbox-item.is-page .lightbox-content")!;
-            const style = getComputedStyle(content);
+        const widths = await page.evaluate(() => ({
+            slide: document.querySelector(".lightbox-item.is-page")!.getBoundingClientRect().width,
+            iframe: document.querySelector(".lightbox-item.is-page iframe")!.getBoundingClientRect().width
+        }));
 
-            return {
-                slide: document.querySelector(".lightbox-item.is-page")!.getBoundingClientRect().width,
-                contentBox: content.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
-                iframe: content.querySelector("iframe")!.getBoundingClientRect().width
-            };
-        });
-
-        expectNear(widths.slide, 390 * 0.85, 1, "Seiten-Slide wie Medien-Slide");
-        expectNear(widths.iframe, widths.contentBox, 0.5, "iframe-Breite = Inhaltsbreite");
+        expectNear(widths.slide, 390 * 0.96, 1, "Seiten-Slide 96 vw");
+        expectNear(widths.iframe, widths.slide, 0.5, "iframe-Breite = Slide-Breite");
 
         const trackLeftBefore = await page.evaluate(() => document.getElementById("lightbox-track")!.scrollLeft);
 
@@ -100,6 +94,33 @@ test.describe("Galerie mobil (Hochformat)", () => {
         expect(await page.evaluate(() => document.getElementById("lightbox-track")!.scrollLeft), "Track scrollt nicht seitwärts").toBe(trackLeftBefore);
         expect(await activeSlideIndex(page)).toBe(0);
     });
+
+    for (const width of [360, 393]) {
+        test(`Seiten-Slide bei ${width} px: iframe so breit wie die Slide, kein Überlauf, Slide mittig`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 844 });
+            await openGallery(page, ["image", "pageWithIframe", "image"]);
+            await scrollTrackToSlide(page, 1);
+            await expectActiveSlide(page, 1);
+            await expectActiveSlideCentered(page);
+
+            const measured = await page.evaluate(() => {
+                const slide = document.querySelector(".lightbox-item.is-page")!;
+                const content = slide.querySelector(".lightbox-content")!;
+
+                return {
+                    slide: slide.getBoundingClientRect().width,
+                    iframe: slide.querySelector("iframe")!.getBoundingClientRect().width,
+                    overflowSlide: slide.scrollWidth - slide.clientWidth,
+                    overflowContent: content.scrollWidth - content.clientWidth
+                };
+            });
+
+            expectNear(measured.slide, Math.min(width * 0.96, 720), 1, "Slide-Breite");
+            expectNear(measured.iframe, measured.slide, 0.5, "iframe-Breite = Slide-Breite");
+            expect(measured.overflowSlide, "kein horizontaler Überlauf in der Slide").toBeLessThanOrEqual(0);
+            expect(measured.overflowContent, "kein horizontaler Überlauf im Inhalt").toBeLessThanOrEqual(0);
+        });
+    }
 
     test("Hintergrund-Tap schließt, Zurück-Eintrag bleibt nicht stehen", async ({ page }) => {
         await page.goto("/?previous");
