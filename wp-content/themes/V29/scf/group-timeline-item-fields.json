@@ -169,7 +169,7 @@
                         },
                         "default_value": "",
                         "tabs": "all",
-                        "toolbar": "basic",
+                        "toolbar": "v29",
                         "media_upload": 0,
                         "delay": 0,
                         "parent_repeater": "field_v29_gallery"
@@ -237,7 +237,7 @@
                 },
                 "default_value": "",
                 "tabs": "all",
-                "toolbar": "basic",
+                "toolbar": "v29",
                 "media_upload": 0,
                 "delay": 0
             },

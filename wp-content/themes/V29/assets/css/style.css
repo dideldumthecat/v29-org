@@ -736,6 +736,78 @@ body.lightbox-open {
     margin-top: 0.5em;
 }
 
+/* The inverted hover state needs the surrounding text color and its counter color; a page slide is dark on white. */
+:is(.v29-button, .lightbox-content .wp-block-button__link) {
+    --button-ink: white;
+    --button-paper: black;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75em;
+    box-sizing: border-box;
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+    padding: 0.5em 0.85em;
+    border: 1.5px solid currentColor;
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    font-weight: 700;
+    text-align: left;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+:where(.v29-button) {
+    margin-block: 1.25em;
+}
+
+:is(.lightbox-content, .lightbox-caption) > :first-child > .v29-button:first-child {
+    margin-top: 0;
+}
+
+:is(.lightbox-content, .lightbox-caption) > :last-child > .v29-button:last-child {
+    margin-bottom: 0;
+}
+
+:is(.lightbox-caption, .lightbox-content) p:has(> .v29-button) {
+    margin-block: 0;
+}
+
+:where(.lightbox-content) .wp-block-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5em;
+    justify-content: center !important;
+    margin-block: 1.25em;
+}
+
+@media (max-width: 800px), (orientation: landscape) and (max-height: 500px) {
+    :is(.v29-button, .lightbox-content .wp-block-button__link) {
+        padding: 0.45em 0.7em;
+    }
+}
+
+.lightbox-content :is(.v29-button, .wp-block-button__link) {
+    --button-ink: black;
+    --button-paper: white;
+}
+
+:is(.v29-button, .lightbox-content .wp-block-button__link):is(:hover, :focus-visible) {
+    background: var(--button-ink);
+    color: var(--button-paper);
+}
+
+:is(.v29-button, .lightbox-content .wp-block-button__link)[target="_blank"]::after {
+    content: "";
+    flex: none;
+    width: 1em;
+    height: 1em;
+    margin-top: calc((1lh - 1em) / 2);
+    background: currentColor;
+    mask: url("../../views/icons/arrow-up-right-bold.svg") center / contain no-repeat;
+}
+
 /* On desktop the box is as wide as the picture, which object-fit: contain leaves narrower than the box when the height
    limit of 70vh applies, so the zoom hint sits on the picture. Without --ratio the box is as wide as the slide. */
 .lightbox-media {

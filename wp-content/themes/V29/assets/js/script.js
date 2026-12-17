@@ -97,7 +97,50 @@ function buildPageSlide(media) {
     return page;
 }
 
+// A wrapped button text is as wide as the space available; the box shrinks to its longest line, so the arrow sits right
+// next to it. Measured per line of the text nodes, like the milestone texts.
+function fitButtonToLongestLine(button) {
+    button.style.width = "";
+
+    const style = getComputedStyle(button);
+    const contentLeft = button.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+    const range = document.createRange();
+    const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+    let longestLine = 0;
+
+    while (walker.nextNode()) {
+        range.selectNodeContents(walker.currentNode);
+        for (const rect of range.getClientRects()) {
+            longestLine = Math.max(longestLine, rect.right - contentLeft);
+        }
+    }
+
+    if (!longestLine) return;
+
+    const arrow = getComputedStyle(button, "::after");
+    const arrowWidth = arrow.content === "none" ? 0 : parseFloat(arrow.width) + parseFloat(style.columnGap);
+    const frame = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+
+    // The extra pixel keeps a single line from wrapping because of sub-pixel rounding.
+    button.style.width = Math.ceil(longestLine + arrowWidth + frame) + 1 + "px";
+}
+
+const buttonSelector = ".v29-button, .wp-block-button__link";
+const buttonWidths = new WeakMap();
+
+const buttonObserver = new ResizeObserver((entries) => {
+    entries.forEach(({ target, contentBoxSize }) => {
+        const width = contentBoxSize[0].inlineSize;
+
+        if (buttonWidths.get(target) === width) return;
+
+        buttonWidths.set(target, width);
+        target.querySelectorAll(buttonSelector).forEach(fitButtonToLongestLine);
+    });
+});
+
 function renderCarousel() {
+    buttonObserver.disconnect();
     track.innerHTML = "";
     segments.replaceChildren(
         ...mediaList.map(() => Object.assign(document.createElement("span"), { className: "lightbox-segment" }))
@@ -119,6 +162,7 @@ function renderCarousel() {
                 if (i !== activeIndex) goToSlide(i);
             });
             track.appendChild(item);
+            buttonObserver.observe(item.firstElementChild);
             return;
         }
 
@@ -194,6 +238,7 @@ function renderCarousel() {
         });
 
         track.appendChild(item);
+        buttonObserver.observe(caption);
     });
 
     requestAnimationFrame(() => {

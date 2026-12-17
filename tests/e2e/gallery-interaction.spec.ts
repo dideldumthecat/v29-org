@@ -58,6 +58,163 @@ test.describe("Galerie: Links in der Caption", () => {
         await expect(viewer(page)).toHaveCount(0);
     });
 
+    test("Link mit v29-button ist ein Outline-Button mit Pfeil und öffnet wie ein normaler Link", async ({ page }) => {
+        const caption = '<p><a class="v29-button" href="https://example.org/" target="_blank" rel="noopener noreferrer">Spenden</a></p>';
+        await openSyntheticGallery(page, [{ ...syntheticWide, caption }, { ...syntheticWide, src: svgImage(1601, 900, "#3c3"), caption }]);
+
+        const button = slides(page).nth(0).locator(".lightbox-caption a.v29-button");
+        const style = await button.evaluate((element) => {
+            const computed = getComputedStyle(element);
+            const arrow = getComputedStyle(element, "::after");
+
+            return {
+                borderWidth: computed.borderTopWidth,
+                borderStyle: computed.borderTopStyle,
+                background: computed.backgroundColor,
+                decoration: computed.textDecorationLine,
+                display: computed.display,
+                arrowContent: arrow.content,
+                arrowMask: arrow.maskImage
+            };
+        });
+
+        expect(style).toMatchObject({ borderStyle: "solid", background: "rgba(0, 0, 0, 0)", decoration: "none", display: "flex", arrowContent: '""' });
+        expect(parseFloat(style.borderWidth)).toBeGreaterThanOrEqual(1);
+        expect(style.arrowMask).toContain("arrow-up-right-bold.svg");
+
+        await button.hover();
+        expect(await button.evaluate((element) => getComputedStyle(element).backgroundColor), "invertiert beim Hover").toBe("rgb(255, 255, 255)");
+
+        const [popup] = await Promise.all([page.waitForEvent("popup"), button.click()]);
+
+        expect(popup.url()).toContain("example.org");
+        await expect(lightbox(page)).toBeVisible();
+        await expectActiveSlide(page, 0);
+    });
+
+    for (const [name, viewport, wraps] of [
+        ["mobil Hochformat", { width: 390, height: 844 }, true],
+        ["mobil Querformat", { width: 844, height: 390 }, true],
+        ["Desktop", { width: 1440, height: 900 }, false]
+    ] as const) {
+        test(`Button ${name}: Box schrumpft auf den Text, Pfeil rechts daneben auf Höhe der ersten Zeile`, async ({ page }) => {
+            await page.setViewportSize(viewport);
+
+            const caption = '<p><a class="v29-button" href="https://example.org/" target="_blank" rel="noopener noreferrer">Jetzt Stamm-Patenschaft übernehmen</a></p>';
+            await openSyntheticGallery(page, [{ ...syntheticWide, caption }]);
+
+            const captionBox = await rectOf(page.locator(".lightbox-item.is-active .lightbox-caption"));
+            const button = page.locator(".lightbox-item.is-active .lightbox-caption a.v29-button");
+            const geometry = await button.evaluate((element) => {
+                const style = getComputedStyle(element);
+                const arrowStyle = getComputedStyle(element, "::after");
+                const box = element.getBoundingClientRect();
+                const range = document.createRange();
+                range.selectNodeContents(element);
+                const lines = [...range.getClientRects()];
+                const arrowWidth = parseFloat(arrowStyle.width);
+                const arrowLeft = box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight) - arrowWidth;
+                const arrowTop = box.top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop) + parseFloat(arrowStyle.marginTop);
+
+                return {
+                    box: { left: box.left, right: box.right, width: box.width },
+                    lineCount: lines.length,
+                    widestLineRight: Math.max(...lines.map((line) => line.right)),
+                    firstLine: { top: lines[0].top, bottom: lines[0].bottom },
+                    arrow: { left: arrowLeft, top: arrowTop, bottom: arrowTop + parseFloat(arrowStyle.height) },
+                    justifyContent: style.justifyContent
+                };
+            });
+
+            expect(geometry.lineCount > 1, wraps ? "Text bricht um" : "Text bleibt einzeilig").toBe(wraps);
+            expect(geometry.box.width, "Button nicht breiter als die Caption").toBeLessThanOrEqual(captionBox.width);
+            expectNear((geometry.box.left + geometry.box.right) / 2, captionBox.left + captionBox.width / 2, 1, "Button mittig in der Caption");
+
+            if (wraps) expect(geometry.box.width, "Box schmaler als die Caption").toBeLessThan(captionBox.width - 8);
+
+            expect(geometry.arrow.left, "Pfeil rechts neben der breitesten Zeile").toBeGreaterThanOrEqual(geometry.widestLineRight - 0.5);
+            expect(geometry.arrow.top, "Pfeil beginnt in der ersten Zeile").toBeGreaterThanOrEqual(geometry.firstLine.top - 2);
+            expect(geometry.arrow.top, "Pfeil steht nicht auf einer eigenen Zeile").toBeLessThan(geometry.firstLine.bottom);
+            expect(geometry.arrow.bottom, "Pfeil endet nicht unterhalb der ersten Zeile").toBeLessThanOrEqual(geometry.firstLine.bottom + 2);
+            expect(geometry.box.right - geometry.arrow.left, "Pfeil sitzt am rechten Rand der Box").toBeLessThan(40);
+        });
+    }
+
+    test("Buttons-Block in einer Seiten-Slide steht zentriert, auch bei rechter Ausrichtung, und schrumpft auf den Text", async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+
+        const html =
+            '<div class="wp-block-buttons is-content-justification-right"><div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://example.org/" target="_blank" rel="noopener noreferrer">Jetzt Stamm-Patenschaft übernehmen</a></div></div>';
+        await openSyntheticGallery(page, [{ format: "page", html, title: "Seite" } as any, syntheticWide]);
+
+        const content = await rectOf(page.locator(".lightbox-item.is-active .lightbox-content"));
+        const button = page.locator(".lightbox-item.is-active .wp-block-button__link");
+        const geometry = await button.evaluate((element) => {
+            const style = getComputedStyle(element);
+            const box = element.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            const lines = [...range.getClientRects()];
+
+            return {
+                left: box.left,
+                right: box.right,
+                lineCount: lines.length,
+                widestLineRight: Math.max(...lines.map((line) => line.right)),
+                arrowLeft: box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight) - parseFloat(getComputedStyle(element, "::after").width),
+                border: style.borderTopWidth,
+                background: style.backgroundColor,
+                radius: style.borderTopLeftRadius,
+                inlineWidth: element.style.width
+            };
+        });
+
+        expectNear((geometry.left + geometry.right) / 2, content.left + content.width / 2, 1, "Button mittig im Seiteninhalt");
+        expect(geometry.lineCount, "Text bricht um").toBeGreaterThan(1);
+        expect(geometry.inlineWidth, "Shrink-Wrap hat die Breite gesetzt").not.toBe("");
+        expect(geometry.right - geometry.left, "Box schmaler als der Seiteninhalt").toBeLessThan(content.width - 40);
+        expect(geometry.arrowLeft, "Pfeil rechts neben der breitesten Zeile").toBeGreaterThanOrEqual(geometry.widestLineRight - 0.5);
+        expect(geometry).toMatchObject({ background: "rgba(0, 0, 0, 0)", radius: "0px" });
+    });
+
+    test("Button als erstes oder letztes Element einer Seiten-Slide hat keinen äußeren Abstand, wie ein Absatz", async ({ page }) => {
+        const buttons = '<div class="wp-block-buttons"><div class="wp-block-button"><a class="wp-block-button__link" href="https://example.org/" target="_blank">Spenden</a></div></div>';
+        const inline = '<p><a class="v29-button" href="https://example.org/" target="_blank">Spenden</a></p>';
+        const gaps = async (html: string) => {
+            await openSyntheticGallery(page, [{ format: "page", html, title: "Seite" } as any, syntheticWide]);
+
+            return page.locator(".lightbox-item.is-active .lightbox-content").evaluate((content) => {
+                const box = content.getBoundingClientRect();
+                const first = content.firstElementChild!.getBoundingClientRect();
+                const last = content.lastElementChild!.getBoundingClientRect();
+
+                return { top: first.top - box.top, bottom: box.bottom - last.bottom };
+            });
+        };
+
+        const paragraphs = await gaps("<p>Text</p><p>Text</p>");
+
+        for (const [name, html] of [["Buttons-Block", `${buttons}<p>Text</p>${buttons}`], ["Absatz mit v29-button", `${inline}<p>Text</p>${inline}`]] as const) {
+            const measured = await gaps(html);
+
+            expectNear(measured.top, paragraphs.top, 1, `${name}: Abstand oben`);
+            expectNear(measured.bottom, paragraphs.bottom, 1, `${name}: Abstand unten`);
+        }
+    });
+
+    test("Button als letztes Element der Caption hat keinen unteren Abstand", async ({ page }) => {
+        const caption = '<p><a class="v29-button" href="https://example.org/" target="_blank">Spenden</a></p>';
+        await openSyntheticGallery(page, [{ ...syntheticWide, caption }]);
+
+        const margins = await page.locator(".lightbox-item.is-active .lightbox-caption a.v29-button").evaluate((element) => {
+            const style = getComputedStyle(element);
+
+            return { top: style.marginTop, bottom: style.marginBottom };
+        });
+
+        expect(margins).toEqual({ top: "0px", bottom: "0px" });
+    });
+
     test("Link in der Caption einer anderen Slide wechselt nur die Slide", async ({ page }) => {
         await openSyntheticGallery(page, media());
 
