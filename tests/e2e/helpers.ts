@@ -124,11 +124,16 @@ export function expectScrollLeftNear(page: Page, expected: number, tolerance: nu
         .toBeLessThanOrEqual(tolerance);
 }
 
-// Hält die Anfragen an wp-content/uploads zurück, bis der Test sie freigibt.
+// Hält die Thumbnail-Anfragen an wp-content/uploads zurück, bis der Test sie freigibt. Das Hintergrundbild darf durch,
+// denn das load-Event, auf das script.js mit dem Nachladen wartet, wartet auf dieses Bild.
 export async function holdThumbnails(page: Page) {
     const held: Route[] = [];
 
-    await page.route(/\/wp-content\/uploads\//, (route) => {
+    await page.route(/\/wp-content\/uploads\//, async (route) => {
+        const url = route.request().url();
+
+        if (await page.evaluate((url) => document.getElementById("bg")?.src === url, url)) return route.continue();
+
         held.push(route);
     });
     await page.goto("/", { waitUntil: "domcontentloaded" });
