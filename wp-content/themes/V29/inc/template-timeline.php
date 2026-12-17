@@ -4,6 +4,18 @@ function v29_get_month_view_until() {
     return max( (int) current_time( 'Y' ), (int) get_field( 'v29_month_view_until', 'option' ) );
 }
 
+function v29_get_background_urls() {
+    $urls = [];
+    foreach ( (array) get_field( 'v29_backgrounds', 'option' ) as $attachment_id ) {
+        $url = wp_get_attachment_image_url( (int) $attachment_id, 'medium_large' );
+        if ( $url ) {
+            $urls[] = $url;
+        }
+    }
+
+    return $urls ?: [ '/wp-content/themes/V29/assets/images/bg_a.webp' ];
+}
+
 function v29_get_timeline_columns() {
     $bounds = v29_get_timeline_bounds();
     if ( ! $bounds ) {

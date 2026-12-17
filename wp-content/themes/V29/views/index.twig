@@ -5,8 +5,15 @@
     <main>
         <h1 class="sr-only">V29 ist ein sozial-ökologisches Kollektivbauprojekt</h1>
         <div class="timeline-bg">
-            <img id="bg-a" class="no-lazy" src="/wp-content/themes/V29/assets/images/bg_a.webp" fetchpriority="high">
-            <img id="bg-b" class="no-lazy">
+            <img id="bg" class="no-lazy" fetchpriority="high" alt="" data-pool="{{ background_urls|json_encode|e('html_attr') }}">
+            <script>
+                (function () {
+                    var background = document.getElementById("bg");
+                    var pool = JSON.parse(background.dataset.pool);
+
+                    background.src = pool[Math.floor(Math.random() * pool.length)];
+                })();
+            </script>
         </div>
 
         <section class="section top">
@@ -14,7 +21,7 @@
             <script>
                 (function () {
                     var video = document.getElementById("title-video");
-                    var background = document.getElementById("bg-a");
+                    var background = document.getElementById("bg");
                     var hero = window.V29Hero = { mayPlay: false };
                     var backgroundReady = background.complete;
                     var videoReady = false;

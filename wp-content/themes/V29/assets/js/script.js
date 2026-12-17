@@ -776,53 +776,6 @@ window.addEventListener("load", openLegalFromHash);
 window.addEventListener("hashchange", openLegalFromHash);
 
 // ------------------------------
-// Background
-// ------------------------------
-
-const bgImages = [
-    { x: 0, src: "/wp-content/themes/V29/assets/images/bg_a.webp" },
-    { x: 2000, src: "/wp-content/themes/V29/assets/images/bg_b.webp" },
-    { x: 4000, src: "/wp-content/themes/V29/assets/images/bg_c.webp" }
-];
-
-const bgA = document.getElementById("bg-a");
-const bgB = document.getElementById("bg-b");
-
-let backgroundsLoaded = false;
-
-let backgroundASource;
-let backgroundBSource;
-
-function updateBackground(scrollX = timelineContainer.scrollLeft) {
-    if (!backgroundsLoaded) return;
-
-    // Index berechnen
-    let index = 0;
-    for (let i = 0; i < bgImages.length - 1; i++) {
-        if (scrollX >= bgImages[i].x && scrollX <= bgImages[i + 1].x) {
-            index = i;
-            break;
-        }
-    }
-
-    const current = bgImages[index];
-    const next = bgImages[index + 1] || bgImages[0]; // Tile: nächstes ist erstes, falls am Ende
-
-    const range = next.x - current.x || 1;
-    let t = (scrollX - current.x) / range;
-    t = Math.max(0, Math.min(1, t));
-
-    const eased = t * t * (3 - 2 * t);
-
-    if (backgroundASource !== current.src) bgA.src = backgroundASource = current.src;
-    if (backgroundBSource !== next.src) bgB.src = backgroundBSource = next.src;
-
-    // Tile Crossfade
-    bgA.style.opacity = 1 - eased;
-    bgB.style.opacity = eased;
-}
-
-// ------------------------------
 // Scroll-Listener
 // ------------------------------
 // Ein Listener für alles, was der Timeline-Scroll nachführt: scrollLeft wird einmal gelesen, dann wird geschrieben.
@@ -832,7 +785,6 @@ function onTimelineScroll() {
     updateTodayLine(scrollLeft);
     updateTimelineHeader(scrollLeft);
     updateControlButtons(scrollLeft);
-    updateBackground(scrollLeft);
 }
 
 timelineContainer.addEventListener("scroll", onTimelineScroll, { passive: true });
@@ -869,7 +821,6 @@ document.addEventListener("visibilitychange", () => {
 // ------------------------------
 // Nachladen nach dem Hero-Video
 // ------------------------------
-// bg_b und bg_c werden vorgeladen, erst dann überblendet updateBackground.
 // Thumbnails tragen ihre Quelle in data-src: thumbnailLoader weist sie zu,
 // sobald ein Thumbnail in die Nähe des sichtbaren Timeline-Ausschnitts kommt;
 // thumbnailPlayer spielt die Thumbnail-Videos nur, solange sie sichtbar sind.
@@ -908,17 +859,6 @@ const thumbnailPlayer = new IntersectionObserver((entries) => {
 function loadDeferredMedia() {
     if (deferredMediaStarted) return;
     deferredMediaStarted = true;
-
-    Promise.all(
-        bgImages.slice(1).map(({ src }) => new Promise((resolve) => {
-            const image = new Image();
-            image.onload = resolve;
-            image.src = src;
-        }))
-    ).then(() => {
-        backgroundsLoaded = true;
-        updateBackground();
-    });
 
     timelinePositioned.then(() => {
         document.querySelectorAll(".thumbnail[data-src]").forEach((thumbnail) => {

@@ -1,0 +1,54 @@
+[
+    {
+        "key": "group_v29_backgrounds",
+        "title": "Background images",
+        "fields": [
+            {
+                "key": "field_v29_backgrounds",
+                "label": "Background images",
+                "name": "v29_backgrounds",
+                "aria_label": "",
+                "type": "gallery",
+                "instructions": "Die Bilder werden stark verwischt als Seitenhintergrund gezeigt, bei jedem Seitenaufruf ein zufälliges.",
+                "required": 0,
+                "conditional_logic": 0,
+                "wrapper": {
+                    "width": "",
+                    "class": "",
+                    "id": ""
+                },
+                "return_format": "id",
+                "library": "all",
+                "min": "",
+                "max": "",
+                "min_width": 1200,
+                "min_height": "",
+                "min_size": "",
+                "max_width": "",
+                "max_height": "",
+                "max_size": "",
+                "mime_types": "jpg,jpeg,webp",
+                "insert": "append",
+                "preview_size": "medium"
+            }
+        ],
+        "location": [
+            [
+                {
+                    "param": "options_page",
+                    "operator": "==",
+                    "value": "v29-backgrounds"
+                }
+            ]
+        ],
+        "menu_order": 0,
+        "position": "normal",
+        "style": "default",
+        "label_placement": "top",
+        "instruction_placement": "label",
+        "hide_on_screen": "",
+        "active": true,
+        "description": "Pool of blurred page backgrounds.",
+        "show_in_rest": 0
+    }
+]
