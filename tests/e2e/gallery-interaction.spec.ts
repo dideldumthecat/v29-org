@@ -170,7 +170,7 @@ for (const [name, viewport] of [
             await expectActiveSlide(page, 0);
         });
 
-        test("X: nur bei offener Galerie sichtbar, Touch-Ziel 44 px hoch, oben rechts; der Viewer-X bleibt unverändert oben rechts", async ({ page }) => {
+        test("X: nur bei offener Galerie sichtbar, kleiner Kreis mit 44-px-Touch-Ziel, oben rechts; der Viewer-X bleibt unverändert oben rechts", async ({ page }) => {
             await openTimeline(page);
             await expect(closeButton(page)).toBeHidden();
 
@@ -179,11 +179,11 @@ for (const [name, viewport] of [
 
             const rect = await rectOf(closeButton(page));
 
-            expect(rect.width).toBeGreaterThanOrEqual(44);
+            expectNear(rect.width, viewport.width < 1000 ? 36 : 28, 0.5, "sichtbarer Kreis");
             expect(rect.top).toBeLessThan(20);
-            expect(viewport.width - rect.right).toBeLessThan(20);
+            expect(viewport.width < 1000 ? rect.left : viewport.width - rect.right, "Abstand zum Rand: mobil links, Desktop rechts").toBeLessThan(20);
             for (const offset of [-21, 21]) {
-                expect(await closeButton(page).evaluate((element, y) => document.elementFromPoint(element.getBoundingClientRect().left + 22, y) === element, rect.top + rect.height / 2 + offset), `Touch-Ziel 44 px hoch (${offset})`).toBe(true);
+                expect(await closeButton(page).evaluate((element, y) => document.elementFromPoint(element.getBoundingClientRect().left + element.getBoundingClientRect().width / 2, y) === element, rect.top + rect.height / 2 + offset), `Touch-Ziel 44 px hoch (${offset})`).toBe(true);
             }
             expect(await closeButton(page).evaluate((element) => Number(getComputedStyle(element).zIndex))).toBeGreaterThan(await lightbox(page).evaluate((element) => Number(getComputedStyle(element).zIndex)));
 

@@ -755,15 +755,16 @@ body.lightbox-open {
     position: absolute;
     right: 8px;
     bottom: 8px;
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
     color: white;
     place-items: center;
     pointer-events: none;
 
     .icon {
-        width: 20px;
-        height: 20px;
+        width: 24px;
+        height: 24px;
     }
 }
 
@@ -809,7 +810,7 @@ body.lightbox-open {
 }
 
 /* Fixed to the viewport above the lightbox, like the segment bar. The close button of the zoom viewer takes the same
-   position and size; .lightbox-close then becomes a glass box of its own. */
+   position and size; .lightbox-close is a small glass circle whose ::after is the touch target. */
 .lightbox-close,
 .pswp .pswp__button--close {
     position: fixed;
@@ -844,18 +845,27 @@ body.lightbox-open {
     height: 24px;
 }
 
-/* Flush in the top right corner: 44px wide, 44px high plus the top inset, which pushes the icon down. There is no inset
-   at the right edge. The visible box is the touch target. */
 .lightbox-close {
     box-sizing: border-box;
-    top: 0;
-    right: 0;
-    height: calc(44px + env(safe-area-inset-top));
-    padding-top: env(safe-area-inset-top);
+    top: calc(env(safe-area-inset-top) + 12px);
+    right: calc(env(safe-area-inset-right) + 12px);
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset: -8px;
+    }
+
+    &:focus-visible {
+        outline-offset: 2px;
+    }
 
     .icon {
-        width: 20px;
-        height: 20px;
+        width: 16px;
+        height: 16px;
     }
 }
 
@@ -1038,8 +1048,8 @@ body.lightbox-open {
 }
 
 /* On mobile the arrows sit in the row of the segment bar, flush with the viewport edges: 44px wide, from 16px above the
-   bar's center line down to the bottom edge, where padding-bottom keeps the icon centered on the bar. ::after raises
-   the touch target to 44px where the box is lower. The segment bar stands in the middle:
+   bar's center line down to the bottom edge, where padding-bottom keeps the icon centered in the part above the bottom
+   safe area. ::after raises the touch target to 44px where the box is lower. The segment bar stands in the middle:
    --segment-count segments with 3px between them, 22px wide or narrower when the bar would otherwise be wider than the
    viewport minus both arrow zones (44px each, the notch at either side counted on both) and 8px of air at each side;
    4px is the smallest. */
@@ -1053,7 +1063,7 @@ body.lightbox-open {
         top: auto;
         bottom: 0;
         height: calc(var(--segments-bottom) + 2px + 16px);
-        padding-bottom: calc(var(--segments-bottom) + 2px - 16px);
+        padding-bottom: env(safe-area-inset-bottom);
         transform: none;
 
         &::after {
@@ -1075,6 +1085,25 @@ body.lightbox-open {
 
     .lightbox-arrow--next {
         width: calc(44px + env(safe-area-inset-right));
+    }
+
+    /* The close button sits at the top left; the center of its circle lies over the icon of the previous arrow, 22px from
+       the left edge, beyond the notch. */
+    .lightbox-close {
+        top: calc(env(safe-area-inset-top) + 8px);
+        right: auto;
+        left: calc(env(safe-area-inset-left) + 4px);
+        width: 36px;
+        height: 36px;
+
+        &::after {
+            inset: -4px;
+        }
+
+        .icon {
+            width: 20px;
+            height: 20px;
+        }
     }
 }
 
@@ -1113,6 +1142,12 @@ body.lightbox-open {
 
 a.cell[href^="http"] {
     text-decoration: none;
+    /* Only .cell-content takes the click, so the link ends where text and arrow end and not at the next item. */
+    pointer-events: none;
+}
+
+a.cell[href^="http"] .cell-content {
+    pointer-events: auto;
 }
 
 /* Text wraps at a few month widths; a narrower cell wraps it at its own width. A linked item holds its text in
@@ -1150,6 +1185,7 @@ a.cell[href^="http"] {
 .period .cell-content {
     flex: 1;
     align-self: stretch;
+    max-inline-size: calc(var(--text-max-months) * var(--month-width) + 25px);
 }
 
 .period .cell-text {
@@ -1218,8 +1254,7 @@ a.cell[href^="http"] {
 @media (max-width: 800px), (orientation: landscape) and (max-height: 500px) {
     :root {
         --month-width: 200px;
-        --text-max-months: 2;
-        --row-height: 240px;
+        --text-max-months: 3;
         --title-bar-height: 26px;
         /* The gallery's media slides stand between a 12px margin at the top and the row of segment bar and arrows (the
            arrow boxes, at least 44px high with their touch target) with 8px of air above it. dvh follows the toolbars,
@@ -1265,12 +1300,7 @@ a.cell[href^="http"] {
     }
 
     html {
-        scroll-snap-type: y proximity;
         scroll-padding-top: var(--band-height);
-    }
-
-    .row-title {
-        scroll-snap-align: start;
     }
 }
 
@@ -1279,7 +1309,7 @@ a.cell[href^="http"] {
    above), as the stack would take the room of the lanes there. Only media queries switch between the two, so a
    rotation needs no further handling.
    .row-title has no box here, so its children are grid items of .timeline-titles: the glass span is the row's box
-   (bar and lane, the snap target), and the label is the bar. Every bar spans all rows of the column, which makes the
+   (bar and lane), and the label is the bar. Every bar spans all rows of the column, which makes the
    whole column its sticky area. --row-number (1-based, set in views/index.twig) puts it at its row, and stacks the
    bars: bar n sticks n - 1 bar heights below the band and ends n - 1 bar heights above the end of the column, so the
    pinned bars form one stack under the band that leaves with the last row. */
@@ -1316,14 +1346,6 @@ a.cell[href^="http"] {
         .row-title__label {
             background: var(--circle-background);
         }
-    }
-
-    /* The row snaps below the bars stacked above it: its own bar is the last one of the stack. The bottom margin takes
-       back what the top margin adds, so the snap area keeps the size of the row; one that is taller than the viewport
-       would turn snapping off. */
-    .row-title__glass {
-        scroll-snap-align: start;
-        scroll-margin-block: calc((var(--row-number) - 1) * var(--title-bar-height)) calc((1 - var(--row-number)) * var(--title-bar-height));
     }
 }
 
@@ -1433,10 +1455,7 @@ a.cell[href^="http"] {
     }
 }
 
-/* The caption column starts level with the media. --caption-offset pushes it down to 8px below the close button when
-   the media's top edge is higher: the media sits (--available-height - --media-height) / 2 below the 12px top margin.
-   It only applies if the centered slide reaches the close button's left edge (100vw - 44px): the overlap in px, times
-   1000, is clamped to the offset, so any overlap gives the full offset and none gives 0. */
+/* The caption column starts level with the media. */
 @media (orientation: landscape) and (max-height: 500px) {
     .lightbox-item:not(.is-page) {
         --caption-gap: 16px;
@@ -1445,7 +1464,6 @@ a.cell[href^="http"] {
         --caption-width: min(14em, calc(94vw - var(--caption-gap) - var(--media-width)));
         --slide-width: calc(var(--media-width) + var(--caption-gap) + var(--caption-width));
         --media-height: calc(var(--media-width) / var(--ratio, 1.7778));
-        --caption-offset: min(max(0px, calc(40px - (var(--available-height) - var(--media-height)) / 2)), max(0px, calc((50vw + var(--slide-width) / 2 - (100vw - 44px)) * 1000)));
         grid-template-columns: var(--media-width) var(--caption-width);
         column-gap: var(--caption-gap);
     }
@@ -1461,8 +1479,8 @@ a.cell[href^="http"] {
         grid-column: 2;
         grid-row: 2;
         width: auto;
-        max-height: calc(var(--media-height) - var(--caption-offset));
-        margin-top: var(--caption-offset);
+        max-height: var(--media-height);
+        margin-top: 0;
     }
 }
 
@@ -1485,12 +1503,8 @@ a.cell[href^="http"] {
     }
 }
 
-/* One row (bar and lane) fills the screen between the band and the controls. Unit: svh, not dvh. The page scrolls
-   under the toolbars, which collapse and return while it does, so dvh would resize the rows mid-scroll and break the
-   row snapping. The gallery above uses dvh. */
 @media (orientation: landscape) and (max-height: 500px) {
     :root {
         --controls-bottom: calc(12px + env(safe-area-inset-bottom));
-        --row-height: max(160px, calc(100svh - var(--band-height) - var(--title-bar-height) - var(--controls-bottom) - var(--controls-height)));
     }
 }

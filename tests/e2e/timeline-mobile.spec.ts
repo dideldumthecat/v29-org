@@ -4,7 +4,7 @@ import { expect, test, band, controls, section, container, lengthOf, rectOf, exp
 test.describe("Mobile-Timeline", () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
-    test("Maße: Monatsbreite 200, keine Titelspalte, Titelleiste 26 + Spur 240 = Zeilenbox 266", async ({ page }) => {
+    test("Maße: Monatsbreite 200, keine Titelspalte, Titelleiste 26 + Spur 144 = Zeilenbox 170", async ({ page }) => {
         await openTimeline(page);
 
         expect(await lengthOf(section(page), "var(--month-width)")).toBe(200);
@@ -17,16 +17,16 @@ test.describe("Mobile-Timeline", () => {
         expectNear(titleRects[0].top, bandBottom - (await rectOf(band(page))).top + (await rectOf(section(page))).top, 1, "erste Titelleiste unter dem Band");
 
         titleRects.forEach((rect, index) => {
-            expect(rect.height, `Titel ${index}: Zeilenbox = Leiste + Spur`).toBe(266);
+            expect(rect.height, `Titel ${index}: Zeilenbox = Leiste + Spur`).toBe(170);
             expect(rect.left, `Titel ${index}: links`).toBe(0);
             expect(rect.width, `Titel ${index}: volle Breite`).toBe(390);
 
-            if (index) expectNear(rect.top - titleRects[index - 1].top, 266, 0.5, `Zeilenabstand ${index}`);
+            if (index) expectNear(rect.top - titleRects[index - 1].top, 170, 0.5, `Zeilenabstand ${index}`);
         });
 
         expect((await rectOf(page.locator(".row-title__label").first())).height, "Titelleiste 26 px hoch").toBe(26);
 
-        // Medien füllen die 240-px-Spur direkt unter der Titelleiste.
+        // Medien füllen die 144-px-Spur (wie am Desktop) direkt unter der Titelleiste.
         const mediaRect = await page.locator(".media-cell").first().evaluate((cell) => {
             const { top, height } = cell.getBoundingClientRect();
             const row = [...cell.closest(".timeline").children].indexOf(cell.closest(".timeline-row"));
@@ -35,7 +35,7 @@ test.describe("Mobile-Timeline", () => {
         });
         const firstMediaTitle = titleRects[mediaRect.row];
 
-        expect(mediaRect.height).toBe(240);
+        expect(mediaRect.height).toBe(144);
         expectNear(mediaRect.top, firstMediaTitle.top + 26, 0.5, "Medium direkt unter der Titelleiste");
         expect(containerRect.left).toBe(0);
     });
@@ -104,7 +104,7 @@ const barsStacked = (page: Page) => page.evaluate(() => getComputedStyle(documen
 // Höhe der gestapelten Leisten über Zeile rowIndex: gestapelt die rowIndex Leisten davor, sonst 0.
 const stackAbove = async (page: Page, rowIndex: number) => ((await barsStacked(page)) ? rowIndex * (await lengthOf(section(page), "var(--title-bar-height)")) : 0);
 
-// Scrollposition, an der Zeile rowIndex einrastet: ihre Box beginnt unter dem Band und den gestapelten Leisten davor.
+// Scrollposition, an der Zeile rowIndex bündig sitzt: ihre Box beginnt unter dem Band und den gestapelten Leisten davor.
 const rowSnapTop = async (page: Page, rowIndex: number) =>
     (await page.evaluate((rowIndex) => document.querySelectorAll(".row-title__glass")[rowIndex].getBoundingClientRect().top + window.scrollY, rowIndex)) -
     (await lengthOf(section(page), "var(--band-height)")) -
@@ -114,7 +114,7 @@ for (const [name, viewport] of [
     ["Hochformat 390 × 844", { width: 390, height: 844 }],
     ["Querformat 844 × 390", { width: 844, height: 390 }]
 ] as const) {
-    test.describe(`Zeilen-Einrasten (${name})`, () => {
+    test.describe(`Zeilen-Layout (${name})`, () => {
         test.use({ viewport });
 
         test("Mobiles Layout greift: keine Titelspalte, Monatsbreite 200, volle Titelleisten", async ({ page }) => {
@@ -171,8 +171,6 @@ for (const [name, viewport] of [
         if (!portrait) {
             test("Querformat: nicht gestapelt, nur die Leiste der aktuellen Zeile liegt unter dem Band, die Spur der letzten Zeile ist vollständig sichtbar", async ({ page }) => {
                 await openTimeline(page);
-                // Das Einrasten würde die halb ausgeschobene Position sofort korrigieren.
-                await page.addStyleTag({ content: "html { scroll-snap-type: none !important; }" });
 
                 expect(await barsStacked(page), "kein Stapel im Querformat").toBe(false);
 
@@ -213,8 +211,6 @@ for (const [name, viewport] of [
             test("Titelleisten stapeln sich unter dem Band: jede bleibt nach ihrer Zeile haften, die nächste setzt sich darunter", async ({ page }) => {
 
                 await openTimeline(page);
-                // Das Einrasten würde die halb ausgeschobene Position sofort korrigieren.
-                await page.addStyleTag({ content: "html { scroll-snap-type: none !important; }" });
                 // elementFromPoint überspringt Elemente mit pointer-events: none; für die Prüfung der Stapelreihenfolge wird das aufgehoben.
                 await page.addStyleTag({ content: ".timeline-titles, .row-title, .row-title__label, .row-title__glass::before { pointer-events: auto !important; }" });
 
@@ -279,26 +275,6 @@ for (const [name, viewport] of [
             await expect(page.locator("#lightbox")).toBeVisible();
         });
 
-        test("Zeile rastet mit ihrer Titelleiste unter dem Band und den gestapelten Leisten davor ein", async ({ page }) => {
-            await openTimeline(page);
-
-            const bandHeight = await lengthOf(section(page), "var(--band-height)");
-            // Proximity: ein Stück oberhalb der Zeile loslassen, innerhalb eines Drittels des Viewports.
-            const nearby = viewport.height / 8;
-
-            for (const rowIndex of [0, 2, 4]) {
-                await scrollPageTo(page, (await rowSnapTop(page, rowIndex)) + nearby);
-
-                await expect(async () => {
-                    const expectedTop = bandHeight + (await stackAbove(page, rowIndex));
-
-                    expectNear((await rectOf(page.locator(".row-title__glass").nth(rowIndex))).top, expectedTop, 1, `Zeile ${rowIndex} unter dem Band und den gestapelten Leisten davor`);
-                    expectNear((await rectOf(page.locator(".row-title__label").nth(rowIndex))).top, expectedTop, 1, `Leiste ${rowIndex} direkt über ihrer Spur`);
-                    await expect(band(page)).toHaveClass(/is-stuck/);
-                }).toPass();
-            }
-        });
-
         test("Hero und Footer scrollen frei", async ({ page }) => {
             await openTimeline(page);
 
@@ -313,7 +289,7 @@ for (const [name, viewport] of [
             expectNear(await page.evaluate(() => window.scrollY), maximum, 1, "Footer: Seitenende erreichbar");
         });
 
-        test("Start und Heute landen auf der ersten Zeile, ohne dass das Einrasten dagegen arbeitet", async ({ page }) => {
+        test("Start und Heute landen auf der ersten Zeile", async ({ page }) => {
             await openTimeline(page);
 
             const firstRowTop = await rowSnapTop(page, 0);
@@ -330,20 +306,15 @@ for (const [name, viewport] of [
 }
 
 test.describe("Querformat: Zeilenhöhe, Controls, Safe Areas", () => {
-    // Spurhöhe = Viewport − Band − Titelleiste − Controls-Bereich, mindestens 160 px.
-    async function expectLaneFillsScreen(page: Page, viewportHeight: number) {
+    // Spurhöhe wie am Desktop (9 rem = 144 px), auch bei niedrigem Viewport.
+    async function expectDesktopLane(page: Page, viewportHeight: number) {
         await openTimeline(page);
 
         const bandHeight = await lengthOf(section(page), "var(--band-height)");
         const titleBarHeight = await lengthOf(section(page), "var(--title-bar-height)");
-        const bottomOffset = await lengthOf(section(page), "var(--controls-bottom)");
-        const controlsHeight = (await rectOf(controls(page))).height;
-        const expectedLane = Math.max(160, viewportHeight - bandHeight - titleBarHeight - bottomOffset - controlsHeight);
-        // Unter der Mindesthöhe reicht der Platz nicht, dann ragt die Spur unter die Controls.
-        const laneFitsAboveControls = expectedLane > 160;
 
-        expect(await lengthOf(section(page), "var(--row-height)"), "Spurhöhe nach Formel").toBeCloseTo(expectedLane, 0);
-        expect(bottomOffset, "Controls 12 px über dem Rand").toBe(12);
+        expect(await lengthOf(section(page), "var(--row-height)"), "Spurhöhe wie Desktop").toBe(144);
+        expect(await lengthOf(section(page), "var(--controls-bottom)"), "Controls 12 px über dem Rand").toBe(12);
 
         for (const rowIndex of [0, 1]) {
             await scrollPageTo(page, await rowSnapTop(page, rowIndex));
@@ -351,15 +322,10 @@ test.describe("Querformat: Zeilenhöhe, Controls, Safe Areas", () => {
             await expect(async () => {
                 const titleRect = await rectOf(page.locator(".row-title__glass").nth(rowIndex));
                 const controlsRect = await rectOf(controls(page));
-                const stackHeight = await stackAbove(page, rowIndex);
 
-                expectNear(titleRect.top, bandHeight + stackHeight, 1, `Zeile ${rowIndex} unter dem Band und dem Stapel`);
-                expectNear(titleRect.height, titleBarHeight + expectedLane, 1, `Zeilenbox ${rowIndex}`);
+                expectNear(titleRect.top, bandHeight + (await stackAbove(page, rowIndex)), 1, `Zeile ${rowIndex} unter dem Band und dem Stapel`);
+                expectNear(titleRect.height, titleBarHeight + 144, 1, `Zeilenbox ${rowIndex}`);
                 expectNear(viewportHeight - controlsRect.bottom, 12, 1, "Controls-Abstand zum unteren Rand");
-
-                if (laneFitsAboveControls) {
-                    expectNear(titleRect.bottom - stackHeight, controlsRect.top, 1, "Zeile füllt den Bereich bis zu den Controls, abzüglich des Stapels");
-                }
             }).toPass();
         }
     }
@@ -367,27 +333,26 @@ test.describe("Querformat: Zeilenhöhe, Controls, Safe Areas", () => {
     test.describe("844 × 390", () => {
         test.use({ viewport: { width: 844, height: 390 } });
 
-        test("Eine Zeile füllt den Bereich unter dem Band, Controls überdecken die Spur nicht", async ({ page }) => {
-            await expectLaneFillsScreen(page, 390);
+        test("Spur 144 px wie am Desktop", async ({ page }) => {
+            await expectDesktopLane(page, 390);
         });
     });
 
-    test.describe("Niedriger Viewport 640 × 280: Mindesthöhe 160 px", () => {
+    test.describe("Niedriger Viewport 640 × 280", () => {
         test.use({ viewport: { width: 640, height: 280 } });
 
-        test("Spur bleibt bei 160 px", async ({ page }) => {
-            await expectLaneFillsScreen(page, 280);
-            expect(await lengthOf(section(page), "var(--row-height)")).toBe(160);
+        test("Spur bleibt bei 144 px", async ({ page }) => {
+            await expectDesktopLane(page, 280);
         });
     });
 
-    test.describe("Hochformat 390 × 844 unverändert", () => {
+    test.describe("Hochformat 390 × 844", () => {
         test.use({ viewport: { width: 390, height: 844 } });
 
-        test("Spur 240 px, Controls 1.5 rem über dem Rand", async ({ page }) => {
+        test("Spur 144 px, Controls 1.5 rem über dem Rand", async ({ page }) => {
             await openTimeline(page);
 
-            expect(await lengthOf(section(page), "var(--row-height)")).toBe(240);
+            expect(await lengthOf(section(page), "var(--row-height)")).toBe(144);
             expect(await lengthOf(section(page), "var(--controls-bottom)")).toBe(24);
             expectNear(844 - (await rectOf(controls(page))).bottom, 24, 1, "Controls-Abstand zum unteren Rand");
         });

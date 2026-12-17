@@ -121,10 +121,10 @@ for (const [name, viewport] of [
             expect(new Set(margins)).toEqual(new Set(["1px"]));
         });
 
-        test("Kein Text-Block ist breiter als 3 Monate (mobil 2), bei verlinkten Meilensteinen sitzt der Pfeil direkt an der längsten Zeile", async ({ page }) => {
+        test("Kein Text-Block ist breiter als 3 Monate, bei verlinkten Meilensteinen sitzt der Pfeil direkt an der längsten Zeile", async ({ page }) => {
             await openTimeline(page);
 
-            const limit = (viewport.width < 1000 ? 2 : 3) * (await lengthOf(section(page), "var(--month-width)"));
+            const limit = 3 * (await lengthOf(section(page), "var(--month-width)"));
 
             const blocks = await page.evaluate(() =>
                 [...document.querySelectorAll<HTMLElement>(".cell.milestone, .cell.period")].flatMap((cell) => {
