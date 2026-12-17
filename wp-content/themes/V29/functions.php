@@ -33,5 +33,6 @@ require_once get_template_directory() . '/inc/admin-years-options.php';
 require_once get_template_directory() . '/inc/admin-backgrounds-options.php';
 require_once get_template_directory() . '/inc/admin-cache-clear.php';
 require_once get_template_directory() . '/inc/admin-notifications.php';
+require_once get_template_directory() . '/inc/admin-gallery-caption-editor.php';
 require_once get_template_directory() . '/inc/admin-security-hardening.php';
 require_once get_template_directory() . '/inc/template-timeline.php';
