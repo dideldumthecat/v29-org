@@ -79,6 +79,22 @@ for (const [name, viewport] of [
         test("Periode vor einem Meilenstein: 1 px Lücke zwischen Box und Balken, Raster unverändert", async ({ page }) => {
             await openTimeline(page);
 
+            // Ob die Inhalte eine Periode direkt vor einem Meilenstein enthalten, ist offen: Das Paar wird eingefügt.
+            await page.evaluate(() => {
+                const row = document.querySelector(".cell.period")!.parentElement!;
+                const cellIn = (className: string, column: string) => {
+                    const cell = document.createElement("div");
+
+                    cell.className = `cell ${className}`;
+                    cell.style.cssText = `grid-row: ${(row.querySelector(".cell") as HTMLElement).style.gridRow}; grid-column: ${column}`;
+                    cell.textContent = "Testzelle";
+                    row.append(cell);
+                };
+
+                cellIn("period", "5 / span 2");
+                cellIn("milestone", "7 / span 1");
+            });
+
             const pairs = await page.evaluate(() => {
                 const cells = [...document.querySelectorAll<HTMLElement>(".cell.period, .cell.milestone")];
                 const barWidth = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--milestone-bar-width"));
