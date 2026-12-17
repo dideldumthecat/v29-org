@@ -8,17 +8,18 @@ test.describe("Medien-Platzhalter", () => {
     test.describe("mit Bewegung", () => {
         test.use({ reducedMotion: "no-preference" });
 
-        test("Platzhalter mit Schimmer bis zum Laden, Größe bleibt, danach weg", async ({ page }) => {
+        test("Platzhalter schimmert nur beim Laden, ferne bleiben statisch, Größe bleibt, danach weg", async ({ page }) => {
             const release = await holdThumbnails(page);
             const sizesBefore = await cellSizes(page);
 
-            const cell = page.locator(".media-cell:not(.is-loaded)").first();
-            const placeholder = await cell.evaluate((element) => ({
-                background: getComputedStyle(element).backgroundColor,
-                animation: getComputedStyle(element, "::after").animationName
-            }));
+            const shimmerOf = (selector: string) =>
+                page.locator(selector).first().evaluate((element) => ({
+                    background: getComputedStyle(element).backgroundColor,
+                    animation: getComputedStyle(element, "::after").animationName
+                }));
 
-            expect(placeholder).toEqual({ background: "rgba(255, 255, 255, 0.12)", animation: "media-shimmer" });
+            expect(await shimmerOf(".media-cell.is-loading:not(.is-loaded)")).toEqual({ background: "rgba(255, 255, 255, 0.12)", animation: "media-shimmer" });
+            expect(await shimmerOf(".media-cell:not(.is-loading):not(.is-loaded)"), "ferner Platzhalter ohne Animation").toEqual({ background: "rgba(255, 255, 255, 0.12)", animation: "none" });
 
             await release();
             await expect.poll(() => page.locator(".media-cell.is-loaded").count(), { message: "Zellen nach dem Laden" }).toBeGreaterThan(0);

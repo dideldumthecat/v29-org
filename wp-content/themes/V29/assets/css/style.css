@@ -539,8 +539,8 @@ a:hover {
     background: #fafafa;
 }
 
-/* script.js adds .is-loaded once the thumbnail has data. Until then the cell, whose size is fixed by the grid,
-   shows a faint placeholder with a slow shimmer sliding across it. */
+/* script.js adds .is-loading when the thumbnail gets its source and .is-loaded once it has data. Until then the cell,
+   whose size is fixed by the grid, shows a faint placeholder; while it loads, a slow shimmer slides across it. */
 .media-cell:not(.is-loaded) {
     position: relative;
     background: rgba(255, 255, 255, 0.12);
@@ -553,6 +553,9 @@ a:hover {
     pointer-events: none;
     background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.1) 50%, transparent 70%);
     transform: translateX(-100%);
+}
+
+.media-cell.is-loading:not(.is-loaded)::after {
     animation: media-shimmer 2.4s ease-in-out infinite;
 }
 

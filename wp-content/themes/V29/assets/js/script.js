@@ -599,12 +599,20 @@ function scrollTimelineTo(positionX, positionY = timelineSection.offsetTop) {
 // ------------------------------
 // Today-Line aktualisieren
 // ------------------------------
-function updateTodayLine() {
-    const position = getTodayPosition();
-    todayLine.style.left = position - timelineContainer.scrollLeft + "px";
+// todayPosition is measured on load and on resize; a scroll event only subtracts scrollLeft from it.
+// The line sits at left: 0 and moves by transform.
+let todayPosition = 0;
+
+function refreshTodayPosition() {
+    todayPosition = getTodayPosition();
+    updateTodayLine();
 }
 
-timelineContainer.addEventListener("scroll", updateTodayLine);
+function updateTodayLine(scrollLeft = timelineContainer.scrollLeft) {
+    todayLine.style.transform = `translateX(${todayPosition - scrollLeft}px)`;
+}
+
+window.addEventListener("resize", refreshTodayPosition);
 
 // ------------------------------
 // Breite der Titelspalte: längster Zeilentitel
@@ -612,7 +620,7 @@ timelineContainer.addEventListener("scroll", updateTodayLine);
 // .timeline-titles bemisst die Spalte per max-content; Zeilen-Grid und Kopfzeile übernehmen das Maß über --label-width.
 function updateLabelWidth() {
     timelineSection.style.setProperty("--label-width", getLabelWidth() + "px");
-    updateTodayLine();
+    refreshTodayPosition();
 }
 
 new ResizeObserver(updateLabelWidth).observe(timelineTitles);
@@ -621,12 +629,11 @@ mobileQuery.addEventListener("change", updateLabelWidth);
 // ------------------------------
 // Kopfzeilen mit der Timeline mitführen
 // ------------------------------
-function updateTimelineHeader() {
-    timelineHeader.scrollLeft = timelineContainer.scrollLeft;
+function updateTimelineHeader(scrollLeft = timelineContainer.scrollLeft) {
+    timelineHeader.scrollLeft = scrollLeft;
 }
 
-timelineContainer.addEventListener("scroll", updateTimelineHeader);
-window.addEventListener("resize", updateTimelineHeader);
+window.addEventListener("resize", () => updateTimelineHeader());
 
 // ------------------------------
 // Milchglas am Band, solange es haftet
@@ -698,22 +705,21 @@ function scrollTimelineByMonth(direction) {
     timelineContainer.scrollTo({ left: monthScrollTarget, behavior: getSmoothBehavior() });
 }
 
-function updateControlButtons() {
+function updateControlButtons(scrollLeft = timelineContainer.scrollLeft) {
     const maxScrollLeft = timelineContainer.scrollWidth - timelineContainer.clientWidth;
-    startButton.disabled = previousMonthButton.disabled = timelineContainer.scrollLeft <= 1;
-    nextMonthButton.disabled = timelineContainer.scrollLeft >= maxScrollLeft - 1;
+    startButton.disabled = previousMonthButton.disabled = scrollLeft <= 1;
+    nextMonthButton.disabled = scrollLeft >= maxScrollLeft - 1;
 }
 
 previousMonthButton.addEventListener("click", () => scrollTimelineByMonth(-1));
 nextMonthButton.addEventListener("click", () => scrollTimelineByMonth(1));
-timelineContainer.addEventListener("scroll", updateControlButtons);
-window.addEventListener("resize", updateControlButtons);
+window.addEventListener("resize", () => updateControlButtons());
 
 // ------------------------------
 // Today-Line beim Laden
 // ------------------------------
 document.addEventListener("DOMContentLoaded", () => {
-    updateTodayLine();
+    refreshTodayPosition();
     updateTimelineHeader();
     updateControlButtons();
 });
@@ -727,7 +733,7 @@ window.addEventListener("load", () => {
 
             window.scrollTo({ top: 0, behavior: "auto" });
 
-            const todayPosition = getTodayPosition();
+            refreshTodayPosition();
 
             timelineContainer.scrollLeft =
                 todayPosition - timelineContainer.clientWidth / 2;
@@ -784,10 +790,11 @@ const bgB = document.getElementById("bg-b");
 
 let backgroundsLoaded = false;
 
-function updateBackground() {
-    if (!backgroundsLoaded) return;
+let backgroundASource;
+let backgroundBSource;
 
-    const scrollX = timelineContainer.scrollLeft;
+function updateBackground(scrollX = timelineContainer.scrollLeft) {
+    if (!backgroundsLoaded) return;
 
     // Index berechnen
     let index = 0;
@@ -807,17 +814,28 @@ function updateBackground() {
 
     const eased = t * t * (3 - 2 * t);
 
-    // Direkt setzen, keine dataset-Prüfung
-    bgA.src = current.src;
-    bgB.src = next.src;
+    if (backgroundASource !== current.src) bgA.src = backgroundASource = current.src;
+    if (backgroundBSource !== next.src) bgB.src = backgroundBSource = next.src;
 
     // Tile Crossfade
     bgA.style.opacity = 1 - eased;
     bgB.style.opacity = eased;
 }
 
+// ------------------------------
 // Scroll-Listener
-timelineContainer.addEventListener("scroll", updateBackground);
+// ------------------------------
+// Ein Listener für alles, was der Timeline-Scroll nachführt: scrollLeft wird einmal gelesen, dann wird geschrieben.
+function onTimelineScroll() {
+    const scrollLeft = timelineContainer.scrollLeft;
+
+    updateTodayLine(scrollLeft);
+    updateTimelineHeader(scrollLeft);
+    updateControlButtons(scrollLeft);
+    updateBackground(scrollLeft);
+}
+
+timelineContainer.addEventListener("scroll", onTimelineScroll, { passive: true });
 
 
 
@@ -875,6 +893,7 @@ const thumbnailLoader = new IntersectionObserver((entries) => {
     entries.forEach(({ target, isIntersecting }) => {
         if (!isIntersecting) return;
 
+        target.closest(".media-cell").classList.add("is-loading");
         target.src = target.dataset.src;
         thumbnailLoader.unobserve(target);
     });
