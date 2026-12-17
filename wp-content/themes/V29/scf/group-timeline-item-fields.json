@@ -150,8 +150,8 @@
                         "label": "Caption",
                         "name": "caption",
                         "aria_label": "",
-                        "type": "text",
-                        "instructions": "",
+                        "type": "wysiwyg",
+                        "instructions": "Shown below the image or video. Add links by selecting text and using the link button.",
                         "required": 0,
                         "conditional_logic": [
                             [
@@ -168,10 +168,10 @@
                             "id": ""
                         },
                         "default_value": "",
-                        "maxlength": "",
-                        "placeholder": "",
-                        "prepend": "",
-                        "append": "",
+                        "tabs": "all",
+                        "toolbar": "basic",
+                        "media_upload": 0,
+                        "delay": 0,
                         "parent_repeater": "field_v29_gallery"
                     },
                     {

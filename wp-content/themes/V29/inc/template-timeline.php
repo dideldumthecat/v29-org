@@ -166,7 +166,7 @@ function v29_build_media_item( $post_id, $col_map ) {
         $slide = [
             'format'  => ( strpos( $mime, 'video/' ) === 0 ) ? 'video' : 'image',
             'src'     => $file['url'],
-            'caption' => $entry['caption'] ?? '',
+            'caption' => v29_force_link_targets( wp_kses_post( $entry['caption'] ?? '' ) ),
             // script.js reads media.white to toggle the .white-image class — not emitted here yet.
         ];
 

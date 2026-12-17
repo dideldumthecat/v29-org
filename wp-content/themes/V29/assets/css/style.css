@@ -728,6 +728,14 @@ body.lightbox-open {
     width: 100%;
 }
 
+.lightbox-caption p {
+    margin: 0;
+}
+
+.lightbox-caption p + p {
+    margin-top: 0.5em;
+}
+
 /* On desktop the box is as wide as the picture, which object-fit: contain leaves narrower than the box when the height
    limit of 70vh applies, so the zoom hint sits on the picture. Without --ratio the box is as wide as the slide. */
 .lightbox-media {

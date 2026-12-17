@@ -36,6 +36,42 @@ test.describe("Galerie mobil: Wischen mit dem Finger", () => {
     });
 });
 
+test.describe("Galerie: Links in der Caption", () => {
+    const linkCaption = '<p>Text <a href="https://example.org/" target="_blank" rel="noopener noreferrer">Link</a></p>';
+    const media = () => [{ ...syntheticWide, caption: linkCaption }, { ...syntheticWide, src: svgImage(1601, 900, "#3c3"), caption: linkCaption }];
+
+    test.beforeEach(async ({ page }) => {
+        await page.context().route("https://example.org/**", (route) => route.fulfill({ body: "ok", contentType: "text/html" }));
+    });
+
+    test("Link in der aktiven Caption öffnet einen neuen Tab, Lightbox und Slide bleiben", async ({ page }) => {
+        await openSyntheticGallery(page, media());
+
+        const link = slides(page).nth(0).locator(".lightbox-caption a");
+        await expect(link).toHaveAttribute("target", "_blank");
+
+        const [popup] = await Promise.all([page.waitForEvent("popup"), link.click()]);
+
+        expect(popup.url()).toContain("example.org");
+        await expect(lightbox(page)).toBeVisible();
+        await expectActiveSlide(page, 0);
+        await expect(viewer(page)).toHaveCount(0);
+    });
+
+    test("Link in der Caption einer anderen Slide wechselt nur die Slide", async ({ page }) => {
+        await openSyntheticGallery(page, media());
+
+        const popups: unknown[] = [];
+        page.on("popup", (popup) => popups.push(popup));
+
+        await slides(page).nth(1).locator(".lightbox-caption a").dispatchEvent("click");
+
+        await expectActiveSlide(page, 1);
+        await expect(lightbox(page)).toBeVisible();
+        expect(popups).toHaveLength(0);
+    });
+});
+
 test.describe("Galerie: Verlauf (Zurück-Geste, Tap, Escape, Neuladen)", () => {
     async function openFromThumbnail(page: Page) {
         await openTimeline(page);

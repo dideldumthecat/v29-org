@@ -168,7 +168,7 @@ function renderCarousel() {
 
         const caption = document.createElement("div");
         caption.className = "lightbox-caption";
-        caption.textContent = media.caption || "";
+        caption.innerHTML = media.caption || "";
         item.classList.toggle("has-caption", caption.textContent.trim() !== "");
 
         // 👉 wichtig: Bild INS WRAPPER
@@ -179,6 +179,12 @@ function renderCarousel() {
 
         item.addEventListener("click", (e) => {
             e.stopPropagation();
+
+            // A link in the active caption opens normally; in any other slide the tap only brings that slide to the center.
+            const captionLink = e.target.closest(".lightbox-caption a");
+
+            if (captionLink && i === activeIndex) return;
+            if (captionLink) e.preventDefault();
 
             if (i !== activeIndex) {
                 goToSlide(i);
