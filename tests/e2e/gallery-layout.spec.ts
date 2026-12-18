@@ -70,16 +70,10 @@ test.describe("Galerie mobil (Hochformat)", () => {
         await expect(segmentBar(page)).toBeHidden();
     });
 
-    test("Seiten-Slide: iframe so breit wie die Slide, vertikales Scrollen wechselt die Slide nicht", async ({ page }) => {
-        await openGallery(page, ["pageWithIframe", "image"]);
+    test("Seiten-Slide: vertikales Scrollen wechselt die Slide nicht", async ({ page }) => {
+        await openGallery(page, ["page", "image"]);
 
-        const widths = await page.evaluate(() => ({
-            slide: document.querySelector(".lightbox-item.is-page")!.getBoundingClientRect().width,
-            iframe: document.querySelector(".lightbox-item.is-page iframe")!.getBoundingClientRect().width
-        }));
-
-        expectNear(widths.slide, 390 * 0.96, 1, "Seiten-Slide 96 vw");
-        expectNear(widths.iframe, widths.slide, 0.5, "iframe-Breite = Slide-Breite");
+        expectNear(await page.evaluate(() => document.querySelector(".lightbox-item.is-page")!.getBoundingClientRect().width), 390 * 0.96, 1, "Seiten-Slide 96 vw");
 
         const trackLeftBefore = await page.evaluate(() => document.getElementById("lightbox-track")!.scrollLeft);
 
@@ -96,9 +90,9 @@ test.describe("Galerie mobil (Hochformat)", () => {
     });
 
     for (const width of [360, 393]) {
-        test(`Seiten-Slide bei ${width} px: iframe so breit wie die Slide, kein Überlauf, Slide mittig`, async ({ page }) => {
+        test(`Seiten-Slide bei ${width} px: kein Überlauf, Slide mittig`, async ({ page }) => {
             await page.setViewportSize({ width, height: 844 });
-            await openGallery(page, ["image", "pageWithIframe", "image"]);
+            await openGallery(page, ["image", "page", "image"]);
             await scrollTrackToSlide(page, 1);
             await expectActiveSlide(page, 1);
             await expectActiveSlideCentered(page);
@@ -109,14 +103,12 @@ test.describe("Galerie mobil (Hochformat)", () => {
 
                 return {
                     slide: slide.getBoundingClientRect().width,
-                    iframe: slide.querySelector("iframe")!.getBoundingClientRect().width,
                     overflowSlide: slide.scrollWidth - slide.clientWidth,
                     overflowContent: content.scrollWidth - content.clientWidth
                 };
             });
 
             expectNear(measured.slide, Math.min(width * 0.96, 720), 1, "Slide-Breite");
-            expectNear(measured.iframe, measured.slide, 0.5, "iframe-Breite = Slide-Breite");
             expect(measured.overflowSlide, "kein horizontaler Überlauf in der Slide").toBeLessThanOrEqual(0);
             expect(measured.overflowContent, "kein horizontaler Überlauf im Inhalt").toBeLessThanOrEqual(0);
         });
@@ -493,7 +485,7 @@ for (const [name, viewport, areaTop, areaBottomInset, blockEnd] of [
         test.use({ viewport });
 
         test("Medien-Slide mittig, Seiten-Slide oben, Wechsel aus gescrollter Seite zurück nach oben", async ({ page }) => {
-            await openGallery(page, ["image", "pageWithIframe"]);
+            await openGallery(page, ["image", "page"]);
             await expectActiveSlide(page, 0);
 
             const mediaBlock = () =>
@@ -913,4 +905,20 @@ test("Keine PHP-Meldung im Body (verschöbe das Layout)", async ({ page }) => {
 
     // PHP schreibt seine Meldungen als <b>Notice</b>: usw. in den Body.
     expect(await page.locator("body > b").filter({ hasText: /^(Notice|Warning|Deprecated|Fatal error)$/ }).count()).toBe(0);
+});
+
+test("Galerie Desktop: Inhalt einer nicht aktiven Seiten-Slide nimmt keine Klicks an, der Klick holt die Slide in die Mitte", async ({ page }) => {
+    await openGallery(page, ["image", "page"]);
+
+    const linkCenter = await page.locator(".is-page a").evaluate((link) => {
+        const { x, y, width, height } = link.getBoundingClientRect();
+
+        return { x: x + width / 2, y: y + height / 2 };
+    });
+
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)!.tagName, linkCenter), "Link nicht getroffen").not.toBe("A");
+
+    await page.mouse.click(linkCenter.x, linkCenter.y);
+    await expectActiveSlide(page, 1);
+    expect(await page.evaluate(() => location.hash), "Link wurde nicht ausgelöst").not.toBe("#probe");
 });

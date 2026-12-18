@@ -26,7 +26,7 @@ test.describe("Galerie mobil: Wischen mit dem Finger", () => {
     });
 
     test("Vertikaler Wisch auf einer Seiten-Slide scrollt die Lightbox, ohne die Slide zu wechseln", async ({ page }) => {
-        await openGallery(page, ["pageWithIframe", "image"]);
+        await openGallery(page, ["page", "image"]);
 
         await swipe(page, 0, -400);
         await expect.poll(() => page.evaluate(() => document.getElementById("lightbox")!.scrollTop), { message: "Lightbox scrollt vertikal" }).toBeGreaterThan(0);

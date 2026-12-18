@@ -42,13 +42,6 @@ function getSmoothBehavior() {
 // ------------------------------
 // Lightbox-Funktionen
 // ------------------------------
-function loadEmbed(item) {
-    item.querySelectorAll("iframe[data-src]").forEach((frame) => {
-        frame.src = frame.dataset.src;
-        frame.removeAttribute("data-src");
-    });
-}
-
 // The visual state follows the scroll while it runs; it drives the captions and the segment bar.
 function showActive(index) {
     segments.querySelectorAll(".lightbox-segment").forEach((segment, i) => segment.classList.toggle("is-active", i === index));
@@ -66,8 +59,6 @@ function goToSlide(index) {
 // The settled state (activeIndex) changes once the snap has come to rest; it drives what must not start mid-swipe.
 function updateActiveMedia() {
     document.querySelectorAll(".lightbox-item").forEach((item, i) => {
-        if (Math.abs(i - activeIndex) <= 1) loadEmbed(item);
-
         const video = item.querySelector("video");
 
         if (video) {
@@ -84,16 +75,7 @@ function updateActiveMedia() {
 function buildPageSlide(media) {
     const page = document.createElement("div");
     page.className = "lightbox-content";
-
-    // The parsed template content is inert, so iframes only start loading once their src is restored.
-    const template = document.createElement("template");
-    template.innerHTML = media.html;
-    template.content.querySelectorAll("iframe[src]").forEach((frame) => {
-        frame.dataset.src = frame.getAttribute("src");
-        frame.removeAttribute("src");
-        frame.title ||= media.title;
-    });
-    page.appendChild(template.content);
+    page.innerHTML = media.html;
 
     return page;
 }

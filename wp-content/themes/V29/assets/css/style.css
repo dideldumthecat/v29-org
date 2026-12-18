@@ -723,17 +723,6 @@ body.lightbox-open {
     height: auto;
 }
 
-.lightbox-content iframe {
-    display: block;
-    width: calc(100% + 40px);
-    margin-inline: -20px;
-    border: 0;
-}
-
-.lightbox-content iframe:not([height]) {
-    height: 700px;
-}
-
 .lightbox-item.is-page:not(.is-active) .lightbox-content {
     pointer-events: none;
 }

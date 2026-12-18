@@ -155,9 +155,9 @@ declare const track: HTMLElement;
 export const activeSlideIndex = (page: Page) => slides(page).evaluateAll((items) => items.findIndex((item) => item.classList.contains("is-active")));
 export const activeSegmentIndex = (page: Page) => page.locator(".lightbox-segment").evaluateAll((items) => items.findIndex((item) => item.classList.contains("is-active")));
 
-export type SlideKind = "image" | "pageWithIframe";
+export type SlideKind = "image" | "page";
 
-// Öffnet die Galerie mit Bildern aus den vorhandenen Thumbnails und, wenn gewünscht, einer Seiten-Slide mit iframe.
+// Öffnet die Galerie mit Bildern aus den vorhandenen Thumbnails und, wenn gewünscht, einer Seiten-Slide.
 export async function openGallery(page: Page, kinds: SlideKind[]) {
     await openTimeline(page);
     await page.evaluate((kinds) => {
@@ -168,7 +168,7 @@ export async function openGallery(page: Page, kinds: SlideKind[]) {
         const pageSlide = {
             format: "page",
             title: "Testseite",
-            html: `<h2>Testseite</h2>${"<p>Absatz mit etwas Text, damit die Seite höher als der Viewport wird.</p>".repeat(25)}<iframe src="about:blank" title="Formular"></iframe>`
+            html: `<h2>Testseite</h2><p><a href="#probe">Link</a></p>${"<p>Absatz mit etwas Text, damit die Seite höher als der Viewport wird.</p>".repeat(25)}`
         };
 
         (window as any).openLightbox(kinds.map((kind) => (kind === "image" ? images[imageIndex++] : pageSlide)));
