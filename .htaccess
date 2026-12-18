@@ -91,13 +91,14 @@ FileETag None
     AddOutputFilterByType DEFLATE application/x-javascript
 </IfModule>
 
-# Disable XML-RPC
+# Disable XML-RPC and direct access to PHP dependencies and field group exports
 <IfModule mod_alias.c>
 	RedirectMatch 403 (?i)/xmlrpc\.php
+	RedirectMatch 403 ^/vendor/
+	RedirectMatch 403 ^/wp-content/themes/V29/scf/
 </IfModule>
 
 # Disable access to all hidden files
 <FilesMatch "^\.">
-    Order allow,deny
-    Deny from all
+    Require all denied
 </FilesMatch>
