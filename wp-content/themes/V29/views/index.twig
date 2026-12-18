@@ -190,15 +190,18 @@
 
     <footer class="site-footer">
         {{ about_content|raw }}
-        <nav>
-            <ul class="site-footer__social">
-                <li><a href="https://www.instagram.com/v29_kollektiv/" class="instagram-link" target="_blank" rel="noopener">Instagram{{ icons.icon('instagram-logo') }}</a></li>
-            </ul>
-            <ul class="site-footer__legal">
-                <li><a href="mailto:mail@v29.org">Kontakt</a></li>
-                <li><a href="#impressum" data-legal="impressum">Impressum & Datenschutz</a></li>
-            </ul>
-        </nav>
+        <div class="site-footer__links">
+            <address class="site-footer__address">V29 / Collective Field Works e.V. · Dieskaustraße 101 · D-04229 Leipzig · <a href="mailto:mail@v29.org">mail@v29.org</a></address>
+            <nav>
+                <ul class="site-footer__social">
+                    <li><a href="https://www.instagram.com/v29_kollektiv/" class="instagram-link" target="_blank" rel="noopener">Instagram{{ icons.icon('instagram-logo') }}</a></li>
+                </ul>
+                <ul class="site-footer__legal">
+                    <li><a href="mailto:mail@v29.org">Kontakt</a></li>
+                    <li><a href="#impressum" data-legal="impressum">Impressum & Datenschutz</a></li>
+                </ul>
+            </nav>
+        </div>
     </footer>
     <noscript><section class="legal-fallback" id="impressum">{{ impressum_content|raw }}</section></noscript>
 

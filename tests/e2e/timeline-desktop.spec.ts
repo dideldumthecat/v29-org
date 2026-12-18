@@ -330,4 +330,48 @@ test.describe("Desktop-Timeline", () => {
 
         expect(errors).toEqual([]);
     });
+
+    test("Footer: Anschrift links in der Linkzeile, Links rechtsbündig daneben", async ({ page }) => {
+        await page.goto("/");
+
+        const address = page.locator(".site-footer__address");
+        const instagram = page.locator(".site-footer__social a");
+        const imprint = page.locator(".site-footer__legal a[data-legal]");
+
+        await expect(address).toContainText("Dieskaustraße 101");
+        await expect(address.locator("a")).toHaveAttribute("href", "mailto:mail@v29.org");
+        expect(await address.evaluate((element) => getComputedStyle(element).fontStyle)).toBe("normal");
+
+        const addressRect = await rectOf(address);
+        const instagramRect = await rectOf(instagram);
+        const imprintRect = await rectOf(imprint);
+        const linksRect = await rectOf(page.locator(".site-footer__links"));
+
+        expect(addressRect.top, "Anschrift beginnt vor Ende der Link-Zeile").toBeLessThan(instagramRect.bottom);
+        expect(addressRect.bottom, "Anschrift endet nach Beginn der Link-Zeile").toBeGreaterThan(instagramRect.top);
+        expect(addressRect.right, "Anschrift links vor Instagram").toBeLessThan(instagramRect.left);
+        expectNear(addressRect.left, linksRect.left, 1, "Anschrift linksbündig");
+        expectNear(imprintRect.right, linksRect.right, 1, "Links rechtsbündig");
+        expectNear(await address.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)), 0.875 * (await page.locator(".site-footer").evaluate((element) => parseFloat(getComputedStyle(element).fontSize))), 0.1, "Schriftgröße 0.875em");
+    });
+
+    test("Footer mobil: Anschrift oberhalb der Links, Links untereinander", async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 800 });
+        await page.goto("/");
+
+        const addressRect = await rectOf(page.locator(".site-footer__address"));
+        const instagramRect = await rectOf(page.locator(".site-footer__social a"));
+        const contactRect = await rectOf(page.locator(".site-footer__legal li:first-child a"));
+        const imprintRect = await rectOf(page.locator(".site-footer__legal a[data-legal]"));
+        const linksRect = await rectOf(page.locator(".site-footer__links"));
+
+        expect(addressRect.bottom, "Anschrift über Instagram").toBeLessThanOrEqual(instagramRect.top);
+        expect(instagramRect.bottom, "Instagram über Kontakt").toBeLessThanOrEqual(contactRect.top);
+        expect(contactRect.bottom, "Kontakt über Impressum").toBeLessThanOrEqual(imprintRect.top);
+        expectNear(addressRect.left, linksRect.left, 1, "Anschrift linksbündig");
+        expectNear(instagramRect.right, linksRect.right, 1, "Instagram rechtsbündig");
+        expectNear(contactRect.right, linksRect.right, 1, "Kontakt rechtsbündig");
+        expectNear(imprintRect.right, linksRect.right, 1, "Impressum rechtsbündig");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    });
 });

@@ -339,13 +339,26 @@ a:hover {
         margin: 0;
     }
 
-    nav {
+    .site-footer__links {
         grid-column: 1 / -1;
         margin-block-start: calc(6rem - 1.5rem);
         display: flex;
         flex-wrap: wrap;
         align-items: baseline;
         gap: 1rem 1.5625rem;
+
+        address {
+            font-style: normal;
+            font-size: 0.875em;
+        }
+
+        nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            gap: 1rem 1.5625rem;
+            margin-inline-start: auto;
+        }
 
         ul {
             display: flex;
@@ -356,10 +369,6 @@ a:hover {
             list-style: none;
         }
 
-        .site-footer__legal {
-            margin-inline-start: auto;
-        }
-
         /* Same condition as the single-column fallback of the grid above. The 1px tolerance absorbs the
            1/64px snapping of the container width, which at max-width lands just below the threshold. */
         @container (width < calc(2 * 65ch + 3rem - 1px)) {
@@ -367,21 +376,28 @@ a:hover {
             align-items: stretch;
             gap: 0;
 
+            address {
+                margin-block-end: 0.5rem;
+            }
+
+            nav {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0;
+                margin-inline-start: 0;
+            }
+
             ul {
                 flex-direction: column;
+                align-items: flex-end;
                 gap: 0;
             }
 
-            .site-footer__social {
-                align-items: flex-start;
-            }
-
             .site-footer__legal {
-                align-items: flex-end;
                 margin-block-start: 1rem;
             }
 
-            a {
+            nav a {
                 display: inline-block;
                 min-block-size: 2.75rem;
                 padding-block: calc((2.75rem - 1lh) / 2);
