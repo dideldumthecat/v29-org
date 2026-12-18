@@ -1,4 +1,4 @@
-import { expect, test, band, controls, section, container, lengthOf, rectOf, expectNear, scrollPageTo, openTimeline, scrollToSectionOffset, scrollTitleTo, middleRowIndex, expectScrollLeftNear } from "./helpers";
+import { expect, test, band, controls, section, container, lengthOf, rectOf, expectNear, scrollPageTo, openTimeline, scrollToSectionOffset, scrollTitleTo, middleRowIndex, expectScrollLeftNear, scrollPositionOf, lightbox } from "./helpers";
 
 test.describe("Desktop-Timeline", () => {
     test("Ausgangsansicht: Band lose, Controls zentriert am unteren Rand", async ({ page }) => {
@@ -297,12 +297,28 @@ test.describe("Desktop-Timeline", () => {
     test("Klick auf einen Zeilentitel verändert nichts", async ({ page }) => {
         await openTimeline(page);
 
-        const snapshot = () => page.evaluate(() => document.querySelector(".timeline-container")!.outerHTML);
+        // Ohne den asynchronen Ladezustand der Medien: is-loading/is-loaded an der Zelle und das von script.js gesetzte src.
+        const snapshot = () =>
+            page.evaluate(() => {
+                const clone = document.querySelector(".timeline-container")!.cloneNode(true) as HTMLElement;
+
+                clone.querySelectorAll(".media-cell").forEach((cell) => cell.classList.remove("is-loading", "is-loaded"));
+                clone.querySelectorAll(".thumbnail").forEach((thumbnail) => thumbnail.removeAttribute("src"));
+
+                return clone.outerHTML;
+            });
         const before = await snapshot();
+        const scrollBefore = await scrollPositionOf(page);
+        const hashBefore = await page.evaluate(() => location.hash);
 
         await page.locator(".row-title__label").first().click();
 
         expect(await snapshot()).toBe(before);
+        expect(await scrollPositionOf(page), "Scrollposition").toBe(scrollBefore);
+        expect(await page.evaluate(() => location.hash), "location.hash").toBe(hashBefore);
+        await expect(lightbox(page), "Lightbox bleibt geschlossen").toBeHidden();
+        await expect(page.locator("body")).not.toHaveClass(/lightbox-open/);
+        await expect(page.locator("#lightbox-close")).toHaveAttribute("hidden", "");
     });
 });
 
