@@ -907,3 +907,10 @@ for (const [name, viewport] of [["Desktop 1440×900", { width: 1440, height: 900
         }
     });
 }
+
+test("Keine PHP-Meldung im Body (verschöbe das Layout)", async ({ page }) => {
+    await page.goto("/");
+
+    // PHP schreibt seine Meldungen als <b>Notice</b>: usw. in den Body.
+    expect(await page.locator("body > b").filter({ hasText: /^(Notice|Warning|Deprecated|Fatal error)$/ }).count()).toBe(0);
+});
