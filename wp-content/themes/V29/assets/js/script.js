@@ -342,6 +342,7 @@ for (const button of [previousSlideButton, nextSlideButton]) {
 // Zoom viewer
 // ------------------------------
 const photoSwipeUrl = "/wp-content/themes/V29/assets/vendor/photoswipe/";
+const photoSwipeQuery = "?v=" + timelineConfig.photoSwipeVersion;
 
 let zoomViewer = null;
 let photoSwipePromise;
@@ -349,9 +350,9 @@ let photoSwipePromise;
 // The first call loads script and stylesheet; later calls reuse them.
 function loadPhotoSwipe() {
     photoSwipePromise ||= Promise.all([
-        import(photoSwipeUrl + "photoswipe.esm.min.js"),
+        import(photoSwipeUrl + "photoswipe.esm.min.js" + photoSwipeQuery),
         new Promise((resolve, reject) => {
-            const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: photoSwipeUrl + "photoswipe.css" });
+            const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: photoSwipeUrl + "photoswipe.css" + photoSwipeQuery });
             link.onload = resolve;
             link.onerror = reject;
             document.head.appendChild(link);

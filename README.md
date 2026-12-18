@@ -58,6 +58,8 @@ npx playwright install
 npm run test:e2e
 ```
 
+`npm install` also builds PhotoSwipe: its `postinstall` step copies the files from `node_modules/photoswipe` to `wp-content/themes/V29/assets/vendor/photoswipe/`. Those files are not in Git and must not be edited by hand; change the version in `package.json` instead.
+
 `npm run test:e2e` runs all three browsers, in parallel on half of the CPU cores. For quick runs during development, `npm run test:e2e:quick` runs Chromium only. Another single browser: `npm run test:e2e -- --project=webkit`.
 
 The tests are in `tests/e2e/`, split by area; shared helpers are in `helpers.ts`. Anything after `--` is a file-name filter, so one area runs on its own:

@@ -2,8 +2,13 @@
     "name": "v29-e2e",
     "private": true,
     "scripts": {
+        "build": "node scripts/copy-photoswipe.mjs",
+        "postinstall": "npm run build",
         "test:e2e": "playwright test",
         "test:e2e:quick": "playwright test --project=chromium"
+    },
+    "dependencies": {
+        "photoswipe": "^5.4.4"
     },
     "devDependencies": {
         "@phosphor-icons/core": "^2.1.1",

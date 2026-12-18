@@ -55,6 +55,7 @@ function v29_get_timeline_js_config() {
     return [
         'startYear'     => $columns[0]['year'],   // = bounds start_year
         'monthsPerYear' => $months_per_year,       // past/present year → month count; future year → 1
+        'photoSwipeVersion' => substr( md5_file( get_template_directory() . '/assets/vendor/photoswipe/photoswipe.esm.min.js' ), 0, 8 ),
     ];
 }
 

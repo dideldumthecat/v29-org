@@ -44,3 +44,6 @@ node_modules/
 test-results/
 playwright-report/
 playwright/.cache/
+
+# Built by npm run build
+wp-content/themes/V29/assets/vendor/photoswipe/
