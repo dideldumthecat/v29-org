@@ -176,7 +176,7 @@
             </div>
             <div class="timeline-titles">
                 {% for row in rows %}
-                    <div class="row-title" style="--row-number: {{ loop.index }}"><span class="row-title__glass" aria-hidden="true"></span><div class="row-title__label">{{ row.title }}</div></div>
+                    <div class="row-title" style="--row-number: {{ loop.index }}"><span class="row-title__glass" aria-hidden="true"></span><div class="row-title__label">{{ row.title|e }}</div></div>
                 {% endfor %}
             </div>
             <div class="timeline-controls">
