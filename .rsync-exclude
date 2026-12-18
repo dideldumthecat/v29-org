@@ -27,3 +27,18 @@ wp-content/wp-cache-config.php
 /tests
 /README.md
 node_modules
+/composer.json
+/composer.lock
+/.vscode
+/.claude
+/.env.*
+/*.sql
+/*.sql.gz
+/CLAUDE*.md
+/Claude outputs
+/test-results
+/playwright-report
+/.well-known
+/robots.txt
+/.user.ini
+/php.ini
