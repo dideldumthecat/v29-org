@@ -8,12 +8,16 @@ function v29_enqueue_assets() {
     wp_enqueue_style( 'v29-style', get_template_directory_uri() . '/assets/css/style.css', [], substr( md5_file( get_template_directory() . '/assets/css/style.css' ), 0, 8 ) );
     wp_enqueue_script( 'v29-script', get_template_directory_uri() . '/assets/js/script.js', [], substr( md5_file( get_template_directory() . '/assets/js/script.js' ), 0, 8 ), true );
 
-    $config = v29_get_timeline_js_config();
-    if ( $config ) {
-        wp_add_inline_script( 'v29-script', 'window.V29Timeline = ' . wp_json_encode( $config ) . ';', 'before' );
-    }
 }
 add_action( 'wp_enqueue_scripts', 'v29_enqueue_assets' );
+
+function v29_print_timeline_config() {
+    $config = v29_get_timeline_js_config();
+    if ( $config ) {
+        wp_print_inline_script_tag( wp_json_encode( $config ), [ 'id' => 'v29-timeline-config', 'type' => 'application/json' ] );
+    }
+}
+add_action( 'wp_footer', 'v29_print_timeline_config', 5 );
 
 add_filter( 'show_admin_bar', '__return_false' );
 // Force WordPress to NOT organize uploads into month/year folders

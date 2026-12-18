@@ -27,8 +27,9 @@ const cloneIcon = (name) => document.getElementById("icon-" + name).content.firs
 let mediaList = [];
 let activeIndex = 0;
 
-// Monatsdefinition pro Jahr (aus PHP, siehe window.V29Timeline)
-const monthsPerYear = (window.V29Timeline && window.V29Timeline.monthsPerYear) || {};
+// Monatsdefinition pro Jahr (aus PHP, als JSON in #v29-timeline-config)
+const timelineConfig = JSON.parse(document.getElementById("v29-timeline-config")?.textContent || "{}");
+const monthsPerYear = timelineConfig.monthsPerYear || {};
 
 // Keep identical to the mobile @media conditions in style.css.
 const mobileQuery = window.matchMedia("(max-width: 800px), (orientation: landscape) and (max-height: 500px)");
@@ -628,7 +629,7 @@ function getLabelWidth() {
 
 function getTodayPosition() {
     const today = new Date();
-    const startYear = (window.V29Timeline && window.V29Timeline.startYear) || today.getFullYear();
+    const startYear = timelineConfig.startYear || today.getFullYear();
 
     let monthsSinceStart = 0;
 
