@@ -119,9 +119,41 @@ function v29_date_to_column( $date, $col_map ) {
         ?? null;
 }
 
+function v29_is_external_url( string $url ): bool {
+    if ( ! preg_match( '#^https?://#i', $url ) ) {
+        return false;
+    }
+
+    $bare_host = fn( $address ) => preg_replace( '/^www\./', '', strtolower( (string) wp_parse_url( $address, PHP_URL_HOST ) ) );
+
+    return $bare_host( $url ) !== $bare_host( home_url() );
+}
+
 function v29_force_link_targets( string $html ): string {
-    $html = preg_replace( '/(<a\b[^>]*?)\s+target="[^"]*"/i', '$1', $html );
-    return preg_replace( '/(<a\b[^>]*?)>/i', '$1 target="_blank" rel="noopener noreferrer">', $html );
+    $processor = new WP_HTML_Tag_Processor( $html );
+
+    while ( $processor->next_tag( 'a' ) ) {
+        $external = v29_is_external_url( (string) $processor->get_attribute( 'href' ) );
+        $tokens   = array_diff(
+            preg_split( '/\s+/', strtolower( (string) $processor->get_attribute( 'rel' ) ), -1, PREG_SPLIT_NO_EMPTY ),
+            [ 'noopener', 'noreferrer' ]
+        );
+
+        if ( $external ) {
+            $tokens[] = 'noopener';
+            $processor->set_attribute( 'target', '_blank' );
+        } else {
+            $processor->remove_attribute( 'target' );
+        }
+
+        if ( $tokens ) {
+            $processor->set_attribute( 'rel', implode( ' ', $tokens ) );
+        } else {
+            $processor->remove_attribute( 'rel' );
+        }
+    }
+
+    return $processor->get_updated_html();
 }
 
 function v29_build_text_item( $post_id, $col_map ) {
@@ -130,14 +162,16 @@ function v29_build_text_item( $post_id, $col_map ) {
 
     $start_year = (int) substr( $start, 0, 4 );
     $is_period  = $end !== null || $start_year > v29_get_month_view_until();
+    $link       = get_field( 'link', $post_id ) ?: null;
 
     return [
-        'item_type' => 'text',
-        'body'      => v29_force_link_targets( wp_kses_post( get_field( 'body', $post_id ) ) ),
-        'link'      => get_field( 'link', $post_id ) ?: null,
-        'col_start' => v29_date_to_column( $start, $col_map ) ?: 2,
-        'col_end'   => $end ? v29_date_to_column( $end, $col_map ) : null,
-        'is_period' => $is_period,
+        'item_type'     => 'text',
+        'body'          => v29_force_link_targets( wp_kses_post( get_field( 'body', $post_id ) ) ),
+        'link'          => $link,
+        'link_external' => $link && v29_is_external_url( $link['url'] ?? '' ),
+        'col_start'     => v29_date_to_column( $start, $col_map ) ?: 2,
+        'col_end'       => $end ? v29_date_to_column( $end, $col_map ) : null,
+        'is_period'     => $is_period,
     ];
 }
 

@@ -161,7 +161,7 @@
                                 {% else %}
                                     {% set cls = item.is_period ? 'cell period' : 'cell milestone' %}
                                     {% if item.link %}
-                                    <a class="{{ cls }}" href="{{ item.link.url }}" target="_blank" rel="noopener noreferrer"
+                                    <a class="{{ cls }}" href="{{ item.link.url|e('esc_url') }}"{% if item.link_external %} target="_blank" rel="noopener"{% endif %}
                                         style="grid-row: {{ row.grid_row }}; grid-column: {{ item.col_start }} / span {{ item.span }}"><div class="cell-content"><div class="cell-text">{{ item.body|raw }}</div>{{ icons.icon('arrow-up-right', 'bold', 'cell-arrow') }}</div></a>
                                     {% else %}
                                     <div class="{{ cls }}"
