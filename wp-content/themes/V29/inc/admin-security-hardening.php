@@ -8,6 +8,8 @@
  *   1. REST API gated to logged-in users (the public front end never calls it).
  *   2. Author-archive / ?author=N enumeration redirected to the home page.
  *   3. Generator version tag removed from wp_head and the feeds.
+ *   4. Head and header clutter removed: emoji, RSD, REST and shortlink
+ *      discovery, speculation rules.
  *
  * @package V29
  */
@@ -59,7 +61,20 @@ remove_action( 'wp_head', 'wp_generator' );
 add_filter( 'the_generator', '__return_empty_string' );
 
 /* -------------------------------------------------------------------------
- * 4. Security headers — PHP twin of the mod_headers block in the site-root
+ * 4. Remove head and header clutter that a one-page site does not use.
+ * ---------------------------------------------------------------------- */
+remove_action( 'wp_head', 'print_emoji_detection_script', 7 );
+remove_action( 'wp_enqueue_scripts', 'wp_enqueue_emoji_styles' );
+remove_action( 'wp_print_styles', 'print_emoji_styles' );
+remove_action( 'wp_head', 'rsd_link' );
+remove_action( 'wp_head', 'rest_output_link_wp_head' );
+remove_action( 'template_redirect', 'rest_output_link_header', 11 );
+remove_action( 'wp_head', 'wp_shortlink_wp_head' );
+remove_action( 'template_redirect', 'wp_shortlink_header', 11 );
+remove_action( 'wp_footer', 'wp_print_speculation_rules' );
+
+/* -------------------------------------------------------------------------
+ * 5. Security headers — PHP twin of the mod_headers block in the site-root
  *    .htaccess. On IONOS the .htaccess versions only reach static files; PHP
  *    responses go through the x-ws proxy tier, which passes only headers PHP
  *    sets itself, so the same headers are re-sent here. Keep the two lists in
