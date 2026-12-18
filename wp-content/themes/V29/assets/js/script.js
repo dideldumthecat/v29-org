@@ -63,7 +63,7 @@ function updateActiveMedia() {
 
         if (video) {
             if (i === activeIndex) {
-                video.play().catch(() => {});
+                if (!reducedMotionQuery.matches) video.play().catch(() => {});
             } else {
                 video.pause();
                 video.currentTime = 0;
@@ -162,7 +162,9 @@ function renderCarousel() {
             el.muted = true;
             el.playsInline = true;
 
-            if (i === activeIndex) {
+            if (reducedMotionQuery.matches) {
+                el.controls = true;
+            } else if (i === activeIndex) {
                 el.autoplay = true;
             }
         } else {
@@ -320,7 +322,7 @@ document.addEventListener("keydown", (event) => {
 
     if (event.key === "Escape") closeLightbox();
 
-    if (!isLightboxOpen()) return;
+    if (!isLightboxOpen() || event.target instanceof HTMLVideoElement) return;
 
     if (event.key === "ArrowLeft" && activeIndex > 0) goToSlide(activeIndex - 1);
     if (event.key === "ArrowRight" && activeIndex < mediaList.length - 1) goToSlide(activeIndex + 1);
@@ -569,8 +571,8 @@ document.querySelectorAll(".thumbnail-button").forEach((button) => {
     button.addEventListener("click", (e) => {
         e.stopPropagation();
 
-        const media = JSON.parse(el.dataset.media);
-        openLightbox(media, undefined, el);
+        const media = JSON.parse(button.querySelector(".thumbnail").dataset.media);
+        openLightbox(media, undefined, button);
     });
 });
 
@@ -879,9 +881,9 @@ const thumbnailLoader = new IntersectionObserver((entries) => {
         if (!isIntersecting) return;
 
         target.closest(".media-cell").classList.add("is-loading");
+        if (target.dataset.srcset) target.srcset = target.dataset.srcset;
         target.src = target.dataset.src;
         thumbnailLoader.unobserve(target);
-        if (target.dataset.srcset) target.srcset = target.dataset.srcset;
     });
 }, { root: timelineContainer, rootMargin: "0px 150% 0px 150%" });
 
@@ -898,7 +900,7 @@ function loadDeferredMedia() {
     timelinePositioned.then(() => {
         document.querySelectorAll(".thumbnail[data-src]").forEach((thumbnail) => {
             thumbnailLoader.observe(thumbnail);
-            if (thumbnail.tagName === "VIDEO") thumbnailPlayer.observe(thumbnail);
+            if (thumbnail.tagName === "VIDEO" && !reducedMotionQuery.matches) thumbnailPlayer.observe(thumbnail);
         });
     });
 }

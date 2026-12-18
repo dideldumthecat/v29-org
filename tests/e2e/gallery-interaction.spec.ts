@@ -1045,3 +1045,64 @@ test.describe("Galerie Desktop: Fokus beim Öffnen und Schließen", () => {
         expect(await focusState(page)).toMatchObject({ tag: "BUTTON", focusVisible: true, outlineStyle: "solid" });
     });
 });
+
+test.describe("Galerie: Videos und Bewegung", () => {
+    const video = { format: "video", src: "/wp-content/uploads/unavailable.mp4", width: 1280, height: 720, caption: "Video" };
+    const spyOnPlay = (page: Page) =>
+        page.addInitScript(() => {
+            const played: string[] = [];
+            const play = HTMLMediaElement.prototype.play;
+
+            (window as any).played = played;
+            HTMLMediaElement.prototype.play = function () {
+                played.push(this.tagName);
+
+                return play.call(this);
+            };
+        });
+
+    test.describe("reduzierte Bewegung", () => {
+        test.use({ reducedMotion: "reduce" });
+
+        test("Video startet nicht von selbst und hat die nativen Bedienelemente", async ({ page }) => {
+            await spyOnPlay(page);
+            await openSyntheticGallery(page, [video, video]);
+
+            const videos = page.locator(".lightbox-media video");
+
+            await expect(videos).toHaveCount(2);
+            expect(await videos.evaluateAll((all) => all.map((element) => (element as HTMLVideoElement).controls))).toEqual([true, true]);
+            expect(await videos.evaluateAll((all) => all.map((element) => (element as HTMLVideoElement).autoplay))).toEqual([false, false]);
+            expect(await page.evaluate(() => (window as any).played)).toEqual([]);
+        });
+
+        test("Pfeiltasten im Video gehören dem Video, Esc schließt die Galerie", async ({ page }) => {
+            await openSyntheticGallery(page, [video, syntheticWide]);
+
+            await page.locator(".lightbox-media video").first().focus();
+            expect(await page.evaluate(() => document.activeElement!.tagName), "Video hat den Fokus").toBe("VIDEO");
+
+            await page.keyboard.press("ArrowRight");
+            await page.waitForTimeout(300);
+            expect(await activeSlideIndex(page), "Pfeiltaste blättert nicht").toBe(0);
+
+            await page.keyboard.press("Escape");
+            await expect(lightbox(page)).toBeHidden();
+        });
+    });
+
+    test.describe("mit Bewegung", () => {
+        test.use({ reducedMotion: "no-preference" });
+
+        test("Das aktive Video spielt von selbst, ohne Bedienelemente", async ({ page }) => {
+            await spyOnPlay(page);
+            await openSyntheticGallery(page, [video, video]);
+
+            const videos = page.locator(".lightbox-media video");
+
+            expect(await videos.evaluateAll((all) => all.map((element) => (element as HTMLVideoElement).controls))).toEqual([false, false]);
+            expect(await videos.evaluateAll((all) => all.map((element) => (element as HTMLVideoElement).autoplay))).toEqual([true, false]);
+            await expect.poll(() => page.evaluate(() => (window as any).played), { message: "play() für das aktive Video" }).toContain("VIDEO");
+        });
+    });
+});

@@ -47,6 +47,72 @@ test.describe("Medien-Platzhalter", () => {
     });
 });
 
+test.describe("Bewegte Medien", () => {
+    // Zählt play()-Aufrufe je Element; die Videos aus den Uploads sind gesperrt, der Aufruf geschieht trotzdem.
+    const spyOnPlay = (page: Page) =>
+        page.addInitScript(() => {
+            const played: string[] = [];
+            const play = HTMLMediaElement.prototype.play;
+
+            (window as any).played = played;
+            HTMLMediaElement.prototype.play = function () {
+                played.push(this.id || this.className);
+
+                return play.call(this);
+            };
+        });
+
+    const sweepTimeline = async (page: Page) => {
+        const width = await container(page).evaluate((element) => element.scrollWidth);
+
+        await scrollToSectionOffset(page, 0);
+
+        for (let left = 0; left < width; left += 600) await scrollContainerTo(page, left);
+    };
+
+    test.describe("reduzierte Bewegung", () => {
+        test.use({ reducedMotion: "reduce" });
+
+        test("Titel-Video lädt nicht und startet nicht, das Poster bleibt", async ({ page }) => {
+            await spyOnPlay(page);
+            await openTimeline(page);
+
+            const video = page.locator("#title-video");
+
+            await expect(video).not.toHaveAttribute("src", /.+/);
+            await expect(video).toHaveAttribute("poster", /poster-.*\.webp/);
+            expect(await page.evaluate(() => (window as any).V29Hero.mayPlay)).toBe(false);
+            expect(await page.evaluate(() => (window as any).played)).not.toContain("title-video");
+        });
+
+        test("Thumbnail-Videos laufen nicht automatisch ab", async ({ page }) => {
+            await spyOnPlay(page);
+            await openTimeline(page);
+            await sweepTimeline(page);
+
+            expect(await page.evaluate(() => (window as any).played)).not.toContain("thumbnail");
+        });
+    });
+
+    test.describe("mit Bewegung", () => {
+        test.use({ reducedMotion: "no-preference" });
+
+        test("Titel-Video wird geladen", async ({ page }) => {
+            await openTimeline(page);
+
+            await expect(page.locator("#title-video")).toHaveAttribute("src", /^blob:/);
+        });
+
+        test("Thumbnail-Videos laufen ab, sobald sie sichtbar sind", async ({ page }) => {
+            await spyOnPlay(page);
+            await openTimeline(page);
+            await sweepTimeline(page);
+
+            await expect.poll(() => page.evaluate(() => (window as any).played), { message: "play() auf einem Thumbnail" }).toContain("thumbnail");
+        });
+    });
+});
+
 // sizes folgt der Zellbreite: die Monatsspalte ist max(170px, 100vw * 170 / 1920) breit und wächst mit dem Viewport.
 test.describe("Thumbnail-Bilder: gewählte Datei", () => {
     test.use({ viewport: { width: 2560, height: 1440 }, deviceScaleFactor: 2, reducedMotion: "no-preference" });

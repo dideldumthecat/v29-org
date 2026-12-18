@@ -65,6 +65,11 @@
                         hero.mayPlay = false;
                         videoReady = false;
 
+                        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                            resolveFirstLoad();
+                            return;
+                        }
+
                         fetch(source, { signal: signal })
                             .then(function (response) {
                                 if (!response.ok) throw new Error("HTTP " + response.status);
