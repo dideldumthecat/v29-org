@@ -149,13 +149,16 @@
                                     {% if item.thumb %}
                                         <div class="cell media-cell"
                                             style="grid-row: {{ row.grid_row }}; grid-column: {{ item.col_start }} / span {{ item.span }}">
-                                            {% if item.thumb.format == 'video' %}
-                                                <video class="thumbnail" data-src="{{ item.thumb.src }}" muted loop playsinline preload="auto"
-                                                    data-media="{{ item.media_json|e('html') }}"></video>
-                                            {% else %}
-                                                <img class="thumbnail" data-src="{{ item.thumb.src }}" alt="{{ item.title }}"
-                                                    data-media="{{ item.media_json|e('html') }}" />
-                                            {% endif %}
+                                            <button type="button" class="thumbnail-button" aria-label="Galerie öffnen: {{ item.title|e }}">
+                                                {% if item.thumb.format == 'video' %}
+                                                    <video class="thumbnail" data-src="{{ item.thumb.src|e('esc_url') }}" muted loop playsinline preload="metadata" aria-hidden="true"
+                                                        data-media="{{ item.media_json|e('html') }}"></video>
+                                                {% else %}
+                                                    <img class="thumbnail" data-src="{{ item.thumb.src|e('esc_url') }}" alt=""
+                                                        {% if item.thumb.srcset %}data-srcset="{{ item.thumb.srcset|e('html_attr') }}" sizes="((max-width: 800px) or ((orientation: landscape) and (max-height: 500px))) calc({{ item.span }} * 200px), calc({{ item.span }} * max(170px, 8.854vw))"{% endif %}
+                                                        data-media="{{ item.media_json|e('html') }}" />
+                                                {% endif %}
+                                            </button>
                                         </div>
                                     {% endif %}
                                 {% else %}

@@ -180,7 +180,8 @@ function v29_build_media_item( $post_id, $col_map ) {
     $end     = get_field( 'end_date', $post_id ) ?: null;
     $gallery = get_field( 'gallery', $post_id ) ?: [];
 
-    $media = [];
+    $media    = [];
+    $thumb_id = 0;
     foreach ( $gallery as $entry ) {
         if ( ( $entry['slide_type'] ?? 'media' ) === 'page' ) {
             $page_id = (int) ( $entry['page'] ?? 0 );
@@ -195,9 +196,10 @@ function v29_build_media_item( $post_id, $col_map ) {
         if ( empty( $file['url'] ) ) {
             continue;
         }
-        $mime  = $file['mime_type'] ?? '';
-        $meta  = wp_get_attachment_metadata( (int) ( $file['ID'] ?? 0 ) ) ?: [];
-        $slide = [
+        $thumb_id = $thumb_id ?: (int) ( $file['ID'] ?? 0 );
+        $mime     = $file['mime_type'] ?? '';
+        $meta     = wp_get_attachment_metadata( (int) ( $file['ID'] ?? 0 ) ) ?: [];
+        $slide    = [
             'format'  => ( strpos( $mime, 'video/' ) === 0 ) ? 'video' : 'image',
             'src'     => $file['url'],
             'caption' => v29_force_link_targets( wp_kses_post( $entry['caption'] ?? '' ) ),
@@ -216,11 +218,19 @@ function v29_build_media_item( $post_id, $col_map ) {
     }
 
     $thumbs = array_filter( $media, fn( $slide ) => $slide['format'] !== 'page' );
+    $thumb  = reset( $thumbs ) ?: null;   // first non-page slide is the thumbnail
+
+    if ( $thumb && $thumb['format'] === 'image' && $thumb_id ) {
+        $thumb['src']    = wp_get_attachment_image_url( $thumb_id, 'medium_large' ) ?: $thumb['src'];
+        $thumb['srcset'] = wp_get_attachment_image_srcset( $thumb_id, 'medium_large' ) ?: '';
+    } elseif ( $thumb ) {
+        $thumb['src'] .= '#t=0.1';   // shows the first frame while only the metadata is loaded
+    }
 
     return [
         'item_type'  => 'media',
         'title'      => get_the_title( $post_id ),
-        'thumb'      => reset( $thumbs ) ?: null,   // first non-page slide is the thumbnail
+        'thumb'      => $thumb,
         'media_json' => wp_json_encode( $media, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ),
         'col_start'  => v29_date_to_column( $start, $col_map ) ?: 2,
         'col_end'    => $end ? v29_date_to_column( $end, $col_map ) : null,

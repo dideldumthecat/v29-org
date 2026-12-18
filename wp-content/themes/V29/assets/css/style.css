@@ -1210,6 +1210,24 @@ body.lightbox-open {
     pointer-events: none;
 }
 
+.thumbnail-button {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: 2px solid white;
+        outline-offset: -4px;
+        box-shadow: inset 0 0 0 6px black;
+    }
+}
+
 .thumbnail {
     width: 100%;
     height: 100%;

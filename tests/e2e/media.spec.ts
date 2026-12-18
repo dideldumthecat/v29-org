@@ -1,5 +1,5 @@
 import { type Page } from "@playwright/test";
-import { expect, test, holdThumbnails } from "./helpers";
+import { expect, test, holdThumbnails, openTimeline, container, scrollContainerTo, scrollToSectionOffset } from "./helpers";
 
 test.describe("Medien-Platzhalter", () => {
     const cellSizes = (page: Page) =>
@@ -44,5 +44,47 @@ test.describe("Medien-Platzhalter", () => {
         }));
 
         expect(placeholder).toEqual({ background: "rgba(255, 255, 255, 0.12)", shimmerDisplay: "none" });
+    });
+});
+
+// sizes folgt der Zellbreite: die Monatsspalte ist max(170px, 100vw * 170 / 1920) breit und wächst mit dem Viewport.
+test.describe("Thumbnail-Bilder: gewählte Datei", () => {
+    test.use({ viewport: { width: 2560, height: 1440 }, deviceScaleFactor: 2, reducedMotion: "no-preference" });
+
+    test("bei 2560 px und DPR 2 deckt die gewählte Datei jede Zelle in Device-Pixeln", async ({ page }) => {
+        await openTimeline(page);
+
+        const width = await container(page).evaluate((element) => element.scrollWidth);
+
+        await scrollToSectionOffset(page, 0);
+
+        for (let left = 0; left < width; left += 400) await scrollContainerTo(page, left);
+
+        await expect.poll(() => page.locator("img.thumbnail[srcset][src]").evaluateAll((images) => images.every((image) => (image as HTMLImageElement).complete)), { message: "Bilder geladen" }).toBe(true);
+
+        const images = await page.locator("img.thumbnail[srcset][src]").evaluateAll((all) =>
+            all.map((element) => {
+                const image = element as HTMLImageElement;
+                const cell = image.closest(".media-cell")!.getBoundingClientRect();
+                // naturalWidth rechnet die Dichte der Auswahl heraus; die Dateibreite steht im Deskriptor des gewählten Eintrags.
+                const candidates = image.srcset.split(",").map((entry) => entry.trim().split(/\s+/)).map(([url, descriptor]) => ({ url, width: parseInt(descriptor) }));
+                const chosen = candidates.find(({ url }) => url === image.currentSrc)!;
+
+                return {
+                    file: image.currentSrc,
+                    chosenWidth: chosen.width,
+                    chosenHeight: (chosen.width * image.naturalHeight) / image.naturalWidth,
+                    cellWidth: cell.width * devicePixelRatio,
+                    cellHeight: cell.height * devicePixelRatio
+                };
+            })
+        );
+
+        expect(images.length, "geladene Thumbnail-Bilder").toBeGreaterThan(0);
+
+        for (const image of images) {
+            expect(image.chosenWidth, `${image.file} so breit wie die Zelle`).toBeGreaterThanOrEqual(image.cellWidth - 1);
+            expect(image.chosenHeight, `${image.file} so hoch wie die Zelle`).toBeGreaterThanOrEqual(image.cellHeight - 1);
+        }
     });
 });

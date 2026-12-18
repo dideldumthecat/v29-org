@@ -565,8 +565,8 @@ track.addEventListener("scroll", () => {
     }, 100);
 });
 
-document.querySelectorAll(".thumbnail").forEach((el) => {
-    el.addEventListener("click", (e) => {
+document.querySelectorAll(".thumbnail-button").forEach((button) => {
+    button.addEventListener("click", (e) => {
         e.stopPropagation();
 
         const media = JSON.parse(el.dataset.media);
@@ -881,6 +881,7 @@ const thumbnailLoader = new IntersectionObserver((entries) => {
         target.closest(".media-cell").classList.add("is-loading");
         target.src = target.dataset.src;
         thumbnailLoader.unobserve(target);
+        if (target.dataset.srcset) target.srcset = target.dataset.srcset;
     });
 }, { root: timelineContainer, rootMargin: "0px 150% 0px 150%" });
 

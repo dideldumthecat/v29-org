@@ -997,18 +997,51 @@ test.describe("Galerie Desktop: Fokus beim Öffnen und Schließen", () => {
         expect(await focusState(page)).toMatchObject({ tag: "A", legal: "impressum" });
     });
 
-    test("Thumbnail per Mausklick: Fokus im Container; die Thumbnails sind nicht fokussierbar, beim Schließen passiert nichts weiter", async ({ page }) => {
+    test("Thumbnail per Mausklick: Fokus im Container, beim Schließen kehrt er zum Thumbnail-Button zurück", async ({ page }) => {
         await openTimeline(page);
 
-        const thumbnail = page.locator("img.thumbnail").first();
-
-        expect(await thumbnail.evaluate((element) => (element as HTMLElement).tabIndex), "Thumbnail nicht fokussierbar").toBe(-1);
-        await thumbnail.evaluate((element) => (element as HTMLElement).click());
+        await page.locator(".thumbnail").first().evaluate((element) => (element as HTMLElement).click());
         await expect(lightbox(page)).toBeVisible();
         expect(await focusState(page)).toMatchObject({ id: "lightbox" });
 
         await page.keyboard.press("Escape");
         await expect(lightbox(page)).toBeHidden();
-        await expect.poll(async () => (await focusState(page)).tag, { message: "Fokus fällt auf body zurück" }).toBe("BODY");
+        expect(await focusState(page)).toMatchObject({ tag: "BUTTON" });
+        expect(await page.evaluate(() => document.activeElement!.classList.contains("thumbnail-button"))).toBe(true);
+    });
+
+    test("Thumbnail ist ein benannter Button, das Medium darin ist für Hilfstechnik verborgen", async ({ page }) => {
+        await openTimeline(page);
+
+        const buttons = page.locator(".thumbnail-button");
+
+        await expect(buttons.first()).toHaveAccessibleName(/^Galerie öffnen: \S/);
+        expect(await buttons.evaluateAll((all) => all.every((button) => button.getAttribute("type") === "button"))).toBe(true);
+        expect(
+            await buttons.evaluateAll((all) =>
+                all.every((button) => {
+                    const medium = button.querySelector(".thumbnail")!;
+
+                    return medium.tagName === "VIDEO" ? medium.getAttribute("aria-hidden") === "true" : medium.getAttribute("alt") === "";
+                })
+            )
+        ).toBe(true);
+    });
+
+    test("Thumbnail per Tastatur: Enter öffnet die Galerie, Esc gibt den Fokus mit sichtbarem Ring zurück", async ({ page }) => {
+        test.skip(test.info().project.name === "webkit", "Tab fokussiert in WebKit keine Buttons");
+
+        await openTimeline(page);
+
+        const button = page.locator(".thumbnail-button").first();
+
+        await button.focus();
+        await page.keyboard.press("Enter");
+        await expect(lightbox(page)).toBeVisible();
+        expect(await focusState(page)).toMatchObject({ id: "lightbox" });
+
+        await page.keyboard.press("Escape");
+        await expect(lightbox(page)).toBeHidden();
+        expect(await focusState(page)).toMatchObject({ tag: "BUTTON", focusVisible: true, outlineStyle: "solid" });
     });
 });
