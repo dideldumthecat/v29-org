@@ -74,6 +74,7 @@ ErrorDocument 401 "Authentication required"
     Header always set X-Frame-Options "SAMEORIGIN"
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    Header always set Content-Security-Policy "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
 </IfModule>
 FileETag None
 

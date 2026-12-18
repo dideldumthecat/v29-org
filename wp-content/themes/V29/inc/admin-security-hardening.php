@@ -10,6 +10,7 @@
  *   3. Generator version tag removed from wp_head and the feeds.
  *   4. Head and header clutter removed: emoji, RSD, REST and shortlink
  *      discovery, speculation rules.
+ *   5. Minimal CSP and the other security headers, sent from PHP.
  *
  * @package V29
  */
@@ -89,4 +90,9 @@ function v29_send_security_headers() {
 	header( 'X-Frame-Options: SAMEORIGIN' );
 	header( 'Referrer-Policy: strict-origin-when-cross-origin' );
 	header( 'Strict-Transport-Security: max-age=31536000; includeSubDomains' );
+
+	// No script-src, style-src or frame-src, so embeds added by editors keep working.
+	if ( ! is_admin() ) {
+		header( "Content-Security-Policy: object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'" );
+	}
 }
