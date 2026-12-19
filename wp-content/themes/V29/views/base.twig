@@ -17,6 +17,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <title>V29</title>
+    {% if deep_link.type is defined and deep_link.type == 'legal' %}<noscript><meta http-equiv="refresh" content="0;url=#{{ deep_link.name|e('html_attr') }}" /></noscript>{% endif %}
     <link rel="icon" type="image/png" href="/wp-content/themes/V29/favicon/favicon-96x96.png?v=1.0" sizes="96x96" />
     <link rel="icon" type="image/svg+xml" href="/wp-content/themes/V29/favicon/favicon.svg?v=1.0" />
     <link rel="shortcut icon" href="/wp-content/themes/V29/favicon/favicon.ico?v=1.0" />

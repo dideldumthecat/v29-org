@@ -104,6 +104,17 @@ test.describe("Klick auf ein Thumbnail", () => {
         expect(searchOf(page)).toBe("?utm_source=ig&fbclid=x");
     });
 
+    test("Der Impressum-Link setzt den Pfad, Schließen führt auf /", async ({ page }) => {
+        await openTimeline(page);
+        await page.locator('[data-legal="impressum"]').click();
+        await expect(lightbox(page)).toBeVisible();
+        expect(pathOf(page)).toBe("/impressum/");
+        expect(new URL(page.url()).hash).toBe("");
+
+        await page.keyboard.press("Escape");
+        await expect(lightbox(page)).toBeHidden();
+        expect(pathOf(page)).toBe("/");
+    });
 });
 
 for (const [name, viewport] of [
@@ -336,6 +347,17 @@ test.describe("Alles andere bleibt wie bisher", () => {
             }
         });
 
+        test("Der Titel Impressum ergibt impressum-2, auch nach erneutem Speichern", () => {
+            const id = createGalleryItem("Impressum");
+
+            try {
+                expect(slugOf(id)).toBe("impressum-2");
+                saveItem(id, "Impressum");
+                expect(slugOf(id)).toBe("impressum-2");
+            } finally {
+                deletePosts(id);
+            }
+        });
     });
 
     for (const path of ["/", "/?utm_source=ig&fbclid=x"]) {
@@ -372,6 +394,13 @@ test.describe("Alles andere bleibt wie bisher", () => {
         for (const path of [`/${slug}/2/`, `/x/${slug}/`]) {
             expect((await page.goto(path))!.status(), path).toBe(404);
         }
+    });
+
+    test("#impressum öffnet das Impressum unter dem Pfad /impressum/", async ({ page }) => {
+        await page.goto("/#impressum");
+        await expect(lightbox(page)).toBeVisible();
+        await expect(slides(page).first()).toHaveClass(/is-page/);
+        expect(pathOf(page)).toBe("/impressum/");
     });
 
     test("Übrige WordPress-URLs antworten unverändert", async ({ page }) => {

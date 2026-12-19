@@ -771,7 +771,8 @@ document.addEventListener("DOMContentLoaded", () => {
 // ------------------------------
 // Beim Laden: zum Deep-Link-Item oder zur Today-Line
 // ------------------------------
-// The server names the deep link in the config when it has resolved the request as one ("/soli-staemme/").
+// The server names the deep link in the config when it has resolved the request as one: an item ("/soli-staemme/")
+// or a legal text ("/impressum/").
 const deepLink = timelineConfig.deepLink;
 
 function findDeepLinkButton() {
@@ -779,7 +780,7 @@ function findDeepLinkButton() {
 }
 
 // One run after the load event, when the layout has settled: the timeline is centered on the item of a deep link or on
-// the today line, then the gallery of the deep link opens. The lazy loading of the thumbnails waits for it (timelinePositioned).
+// the today line, then the gallery or legal text of the deep link opens. The lazy loading of the thumbnails waits for it (timelinePositioned).
 const timelinePositioned = new Promise((resolve) => {
     window.addEventListener("load", () => {
         requestAnimationFrame(() => {
@@ -797,10 +798,10 @@ const timelinePositioned = new Promise((resolve) => {
 
                 updateTodayLine();
 
-                if (deepLinkButton) {
+                if (deepLink) {
                     // The entry of the page loses the path; the entry that the lightbox pushes carries it.
                     history.replaceState(null, "", "/" + location.search);
-                    openItemGallery(deepLinkButton);
+                    deepLink.type === "legal" ? openLegal(deepLink.name) : deepLinkButton && openItemGallery(deepLinkButton);
                 }
 
                 resolve();
@@ -815,7 +816,7 @@ const timelinePositioned = new Promise((resolve) => {
 function openLegal(name, opener) {
     const template = document.getElementById("legal-" + name);
 
-    if (template) openLightbox([{ format: "page", html: template.innerHTML, title: template.dataset.title }], "#" + name, opener);
+    if (template) openLightbox([{ format: "page", html: template.innerHTML, title: template.dataset.title }], `/${name}/${location.search}`, opener);
 }
 
 document.querySelectorAll("[data-legal]").forEach((link) => {

@@ -1,12 +1,18 @@
 <?php
 /**
- * Deep links. A single-segment path is answered with the home page when it is the slug of a published media item with
- * a gallery, even if a page has the same slug; script.js then scrolls to the item and opens its gallery. The item post
- * type stays non-public, so WordPress does not route these URLs itself.
+ * Deep links. A single-segment path is answered with the home page when it is the name of a legal text or the slug of
+ * a published media item with a gallery, even if a page has the same slug; script.js then opens the legal text or
+ * scrolls to the item and opens its gallery. Legal texts win over items. The item post type stays non-public, so
+ * WordPress does not route these URLs itself.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
+}
+
+// The names of the legal-<name> templates in views/index.twig.
+function v29_get_legal_names(): array {
+	return [ 'impressum' ];
 }
 
 // The id of the published media item that $query_args find, if the timeline shows it with a thumbnail.
@@ -47,6 +53,10 @@ add_filter( 'request', function ( $query_vars ) {
 
 	if ( $slug === '' || str_contains( $slug, '/' ) || ! empty( $query_vars['page'] ) || array_diff( array_keys( $query_vars ), [ 'pagename', 'name', 'page' ] ) ) {
 		return $query_vars;
+	}
+
+	if ( in_array( strtolower( $slug ), v29_get_legal_names(), true ) ) {
+		return [ 'v29_deep_link' => [ 'type' => 'legal', 'name' => strtolower( $slug ) ] ];
 	}
 
 	$item_id = v29_get_deep_link_item_id( $slug );
@@ -91,3 +101,23 @@ add_action( 'template_redirect', function () {
 	wp_safe_redirect( $query ? "$url?$query" : $url, 301 );
 	exit;
 }, 5 );
+
+// WordPress has made the slug unique among the items; a legal text's name is taken as well, so the slug gets a suffix
+// until neither is.
+add_filter( 'wp_unique_post_slug', function ( $slug, $post_id, $post_status, $post_type, $post_parent, $original_slug ) {
+	global $wpdb;
+
+	if ( $post_type !== 'v29_timeline_item' ) {
+		return $slug;
+	}
+
+	for ( $suffix = 2; in_array( $slug, v29_get_legal_names(), true ) || $wpdb->get_var( $wpdb->prepare(
+		"SELECT ID FROM $wpdb->posts WHERE post_name = %s AND post_type = %s AND ID != %d LIMIT 1",
+		$slug, $post_type, $post_id
+	) ); $suffix++ ) {
+		$length = 200 - strlen( "-$suffix" );
+		$slug   = ( function_exists( 'wp_truncate_slug' ) ? wp_truncate_slug( $original_slug, $length ) : _truncate_post_slug( $original_slug, $length ) ) . "-$suffix";
+	}
+
+	return $slug;
+}, 10, 6 );

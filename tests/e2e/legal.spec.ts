@@ -22,7 +22,8 @@ for (const [name, viewport] of [
             await expect(slides(page).first()).toHaveClass(/is-page/);
             await expect(segmentBar(page)).toBeHidden();
             expect(await page.locator(".lightbox-content").textContent(), "Inhalt des Slides").toBe(await templateText(page, legalName));
-            expect(new URL(page.url()).hash).toBe(`#${legalName}`);
+            expect(new URL(page.url()).pathname, "Eintrag der Slide trägt den Pfad").toBe(`/${legalName}/`);
+            expect(new URL(page.url()).hash).toBe("");
         }
 
         test("Footer-Link öffnet den Text als einzelne Seiten-Slide ohne Segmentleiste", async ({ page }) => {
@@ -33,6 +34,7 @@ for (const [name, viewport] of [
             expect(names, "Impressum-Link vorhanden").toContain("impressum");
 
             for (const legalName of names) {
+                await expect(page.locator(`[data-legal="${legalName}"]`), "echter Link auf den Pfad").toHaveAttribute("href", `/${legalName}/`);
                 await page.locator(`[data-legal="${legalName}"]`).click();
                 await expectLegalSlideOpen(page, legalName);
 
@@ -51,6 +53,41 @@ for (const [name, viewport] of [
             await expectLegalSlideOpen(page, "impressum");
             expect(await page.evaluate(() => history.state?.v29Lightbox)).toBe(true);
         });
+
+        test("Alter Link mit #impressum öffnet die Slide und führt beim Schließen auf /", async ({ page }) => {
+            await page.goto("/?utm_source=ig#impressum");
+            await expectLegalSlideOpen(page, "impressum");
+            expect(new URL(page.url()).search).toBe("?utm_source=ig");
+
+            await page.keyboard.press("Escape");
+            await expect(lightbox(page)).toBeHidden();
+            expect(new URL(page.url()).pathname).toBe("/");
+            expect(new URL(page.url()).search).toBe("?utm_source=ig");
+            expect(new URL(page.url()).hash).toBe("");
+        });
+
+        for (const path of ["/impressum/", "/impressum"]) {
+            test(`Aufruf über ${path}: Status 200, öffnet die Slide, Schließen und Zurück führen auf /`, async ({ page }) => {
+                const response = await page.goto(`${path}?utm_source=ig`);
+
+                // Ohne Slash leitet WordPress auf die kanonische Form um; die Antwort der Seite ist dann 200.
+                expect(response!.status()).toBe(200);
+                await expectLegalSlideOpen(page, "impressum");
+                expect(new URL(page.url()).search, "Query-Parameter bleiben").toBe("?utm_source=ig");
+                expect(await page.evaluate(() => history.state?.v29Lightbox)).toBe(true);
+
+                await page.keyboard.press("Escape");
+                await expect(lightbox(page)).toBeHidden();
+                expect(new URL(page.url()).pathname).toBe("/");
+                expect(new URL(page.url()).search).toBe("?utm_source=ig");
+
+                await page.goto("/impressum/");
+                await expectLegalSlideOpen(page, "impressum");
+                await page.goBack();
+                await expect(lightbox(page)).toBeHidden();
+                expect(new URL(page.url()).pathname).toBe("/");
+            });
+        }
 
         test("Unbekannter Hash öffnet nichts und bleibt in der URL", async ({ page }) => {
             const errors: string[] = [];
@@ -129,7 +166,9 @@ test.describe("Impressum ohne JavaScript", () => {
     test.describe("ohne JavaScript", () => {
         test.use({ javaScriptEnabled: false });
 
-        test("Footer-Link springt zum Abschnitt #impressum, der Text ist sichtbar", async ({ page, browserName }) => {
+        // Ohne JavaScript steht der Text im noscript-Abschnitt am Seitenende; die Antwort für /impressum/ springt per
+        // <noscript><meta http-equiv="refresh"> im Head dorthin.
+        test("Footer-Link und direkter Aufruf von /impressum/ landen am Abschnitt #impressum im Viewport", async ({ page, browserName }) => {
             test.skip(browserName !== "chromium", "Nur Chromium");
 
             await page.goto("/");
@@ -137,9 +176,14 @@ test.describe("Impressum ohne JavaScript", () => {
 
             const section = page.locator("section#impressum");
 
+            await expect(section).toBeInViewport();
+            expect(new URL(page.url()).pathname).toBe("/impressum/");
+            expect(new URL(page.url()).hash).toBe("#impressum");
+
+            await page.goto("/impressum/");
+            await expect(section).toBeInViewport();
             expect(new URL(page.url()).hash).toBe("#impressum");
             await expect(section).toBeVisible();
-            await expect(section).toBeInViewport();
             await expect(section.locator("h1, h2, h3").first()).toBeVisible();
             expect(await section.innerText()).toContain((await page.locator("#legal-impressum").evaluate((template) => (template as HTMLTemplateElement).content.querySelector("h1, h2, h3")!.textContent))!.trim());
         });
