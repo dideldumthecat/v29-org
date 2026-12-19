@@ -33,6 +33,11 @@ const V29_NOTIFY_HOOK = 'v29_send_change_digest';
 
 add_action( 'transition_post_status', 'v29_log_content_change', 10, 3 );
 
+// Published is live; for pages, private is as well, since a page is only embedded as a slide or text.
+function v29_is_live_status( $status, $post ) {
+	return 'publish' === $status || ( 'private' === $status && 'page' === $post->post_type );
+}
+
 function v29_log_content_change( $new_status, $old_status, $post ) {
 
 	// Watched content types, with the label used in the digest.
@@ -50,12 +55,15 @@ function v29_log_content_change( $new_status, $old_status, $post ) {
 		return;
 	}
 
-	// Classify by the publish transition; anything not touching publish exits.
-	if ( 'publish' === $new_status && 'publish' !== $old_status ) {
+	// Classify by the live transition; anything not touching live exits.
+	$live_new = v29_is_live_status( $new_status, $post );
+	$live_old = v29_is_live_status( $old_status, $post );
+
+	if ( $live_new && ! $live_old ) {
 		$action = 'published';
-	} elseif ( 'publish' === $new_status ) {
+	} elseif ( $live_new ) {
 		$action = 'updated';
-	} elseif ( 'publish' === $old_status ) {
+	} elseif ( $live_old ) {
 		$action = ( 'trash' === $new_status ) ? 'trashed' : 'unpublished';
 	} else {
 		return;

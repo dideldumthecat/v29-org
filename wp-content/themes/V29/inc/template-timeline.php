@@ -188,7 +188,7 @@ function v29_build_media_item( $post_id, $col_map ) {
             $page_id = (int) ( $entry['page'] ?? 0 );
             $html    = trim( v29_get_page_content_by_id( $page_id ) );
             if ( $html !== '' ) {
-                $media[] = [ 'format' => 'page', 'html' => $html, 'title' => get_post_field( 'post_title', $page_id ) ];
+                $media[] = [ 'format' => 'page', 'html' => $html, 'title' => get_post_field( 'post_title', $page_id, 'raw' ) ];
             }
             continue;
         }
@@ -256,14 +256,17 @@ function v29_apply_spans( $items, $last_col ) {
     return $items;
 }
 
+// The html of a published or private page; a page in any other status gives ''.
+function v29_get_embedded_page_html( $page ) {
+    return $page && in_array( $page->post_status, [ 'publish', 'private' ], true ) ? v29_force_link_targets( apply_filters( 'the_content', $page->post_content ) ) : '';
+}
+
 function v29_get_page_content_by_id( $page_id ) {
-    $page = $page_id ? get_post( $page_id ) : null;
-    return $page && 'publish' === $page->post_status ? v29_force_link_targets( apply_filters( 'the_content', $page->post_content ) ) : '';
+    return v29_get_embedded_page_html( $page_id ? get_post( $page_id ) : null );
 }
 
 function v29_get_page_content( $slug ) {
-    $page = get_page_by_path( $slug );
-    return $page ? v29_force_link_targets( apply_filters( 'the_content', $page->post_content ) ) : '';
+    return v29_get_embedded_page_html( get_page_by_path( $slug ) );
 }
 
 function v29_get_timeline_rows() {

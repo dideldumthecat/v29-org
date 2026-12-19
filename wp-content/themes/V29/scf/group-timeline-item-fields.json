@@ -200,7 +200,8 @@
                             "page"
                         ],
                         "post_status": [
-                            "publish"
+                            "publish",
+                            "private"
                         ],
                         "taxonomy": "",
                         "return_format": "id",
