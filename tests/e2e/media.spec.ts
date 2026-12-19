@@ -48,15 +48,20 @@ test.describe("Medien-Platzhalter", () => {
 });
 
 test.describe("Bewegte Medien", () => {
-    // Zählt play()-Aufrufe je Element; die Videos aus den Uploads sind gesperrt, der Aufruf geschieht trotzdem.
+    // Zählt play()-Aufrufe je Element und merkt sich die, bei denen das Element noch kein src hatte;
+    // die Videos aus den Uploads sind gesperrt, der Aufruf geschieht trotzdem.
     const spyOnPlay = (page: Page) =>
         page.addInitScript(() => {
             const played: string[] = [];
             const play = HTMLMediaElement.prototype.play;
 
+            const playedWithoutSource: string[] = [];
+
             (window as any).played = played;
+            (window as any).playedWithoutSource = playedWithoutSource;
             HTMLMediaElement.prototype.play = function () {
                 played.push(this.id || this.className);
+                if (!this.hasAttribute("src")) playedWithoutSource.push(this.id || this.className);
 
                 return play.call(this);
             };
@@ -109,6 +114,15 @@ test.describe("Bewegte Medien", () => {
             await sweepTimeline(page);
 
             await expect.poll(() => page.evaluate(() => (window as any).played), { message: "play() auf einem Thumbnail" }).toContain("thumbnail");
+        });
+
+        test("Kein play() auf einem Thumbnail ohne gesetztes src", async ({ page }) => {
+            await spyOnPlay(page);
+            await openTimeline(page);
+            await sweepTimeline(page);
+
+            await expect.poll(() => page.evaluate(() => (window as any).played), { message: "play() auf einem Thumbnail" }).toContain("thumbnail");
+            expect(await page.evaluate(() => (window as any).playedWithoutSource)).not.toContain("thumbnail");
         });
     });
 });

@@ -877,20 +877,28 @@ document.querySelectorAll(".thumbnail").forEach((thumbnail) => {
     });
 });
 
+// Both observers call this; the second call finds the src attribute and does nothing.
+function loadThumbnail(target) {
+    if (target.hasAttribute("src")) return;
+
+    target.closest(".media-cell").classList.add("is-loading");
+    if (target.dataset.srcset) target.srcset = target.dataset.srcset;
+    target.src = target.dataset.src;
+    thumbnailLoader.unobserve(target);
+}
+
 const thumbnailLoader = new IntersectionObserver((entries) => {
     entries.forEach(({ target, isIntersecting }) => {
-        if (!isIntersecting) return;
-
-        target.closest(".media-cell").classList.add("is-loading");
-        if (target.dataset.srcset) target.srcset = target.dataset.srcset;
-        target.src = target.dataset.src;
-        thumbnailLoader.unobserve(target);
+        if (isIntersecting) loadThumbnail(target);
     });
 }, { root: timelineContainer, rootMargin: "0px 150% 0px 150%" });
 
 const thumbnailPlayer = new IntersectionObserver((entries) => {
     entries.forEach(({ target, isIntersecting }) => {
-        isIntersecting ? target.play().catch(() => {}) : target.pause();
+        if (!isIntersecting) return target.pause();
+
+        loadThumbnail(target);
+        target.play().catch(() => {});
     });
 });
 
