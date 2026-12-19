@@ -63,6 +63,7 @@ function updateActiveMedia() {
 
         if (video) {
             if (i === activeIndex) {
+                video.preload = "auto";
                 if (!reducedMotionQuery.matches) video.play().catch(() => {});
             } else {
                 video.pause();
@@ -157,7 +158,8 @@ function renderCarousel() {
 
         if (media.format === "video") {
             el = document.createElement("video");
-            el.src = media.src;
+            el.preload = i === activeIndex ? "auto" : "metadata";
+            el.src = `${media.src}#t=0.1`;
             el.loop = true;
             el.muted = true;
             el.playsInline = true;

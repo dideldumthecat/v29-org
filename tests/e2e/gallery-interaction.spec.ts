@@ -1186,6 +1186,25 @@ test.describe("Galerie: Videos und Bewegung", () => {
         });
     });
 
+    for (const reducedMotion of ["reduce", "no-preference"] as const) {
+        test.describe(`Preload (${reducedMotion})`, () => {
+            test.use({ reducedMotion });
+
+            const preloads = (page: Page) => page.locator(".lightbox-media video").evaluateAll((all) => all.map((element) => (element as HTMLVideoElement).preload));
+
+            test("Nur das aktive Video lädt voll, alle Quellen enden auf #t=0.1; nach dem Wechsel lädt das neue aktive voll", async ({ page }) => {
+                await openSyntheticGallery(page, [video, video, video]);
+
+                expect(await preloads(page)).toEqual(["auto", "metadata", "metadata"]);
+                expect(await page.locator(".lightbox-media video").evaluateAll((all) => all.map((element) => element.getAttribute("src")))).toEqual(Array(3).fill(`${video.src}#t=0.1`));
+
+                await nextArrow(page).click();
+                await expectActiveSlide(page, 1);
+                expect(await preloads(page)).toEqual(["auto", "auto", "metadata"]);
+            });
+        });
+    }
+
     test.describe("mit Bewegung", () => {
         test.use({ reducedMotion: "no-preference" });
 
