@@ -250,6 +250,12 @@ function centerActive(behavior = getSmoothBehavior()) {
 
 const isLightboxOpen = () => lightbox.style.display === "flex";
 
+// The scrollbar sits inside the lightbox, but its controls are fixed to the viewport and move in by its width. Hidden, the
+// lightbox has no box, so the width is 0.
+new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--lightbox-scrollbar-width", `${lightbox.offsetWidth - lightbox.clientWidth}px`);
+}).observe(lightbox);
+
 window.addEventListener("resize", () => {
     if (!isLightboxOpen()) return;
 

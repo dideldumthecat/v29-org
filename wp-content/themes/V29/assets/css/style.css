@@ -891,7 +891,7 @@ body.lightbox-open {
 .lightbox-segments {
     position: fixed;
     left: 0;
-    right: 0;
+    right: var(--lightbox-scrollbar-width, 0px);
     bottom: var(--segments-bottom);
     z-index: 3501;
     display: flex;
@@ -953,7 +953,7 @@ body.lightbox-open {
 .lightbox-close {
     box-sizing: border-box;
     top: calc(env(safe-area-inset-top) + 12px);
-    right: calc(env(safe-area-inset-right) + 12px);
+    right: calc(env(safe-area-inset-right) + 12px + var(--lightbox-scrollbar-width, 0px));
     width: 28px;
     height: 28px;
     border-radius: 50%;
@@ -1147,7 +1147,7 @@ body.lightbox-open {
 }
 
 .lightbox-arrow--next {
-    right: 0;
+    right: var(--lightbox-scrollbar-width, 0px);
     width: calc(56px + env(safe-area-inset-right));
     padding-right: env(safe-area-inset-right);
 }
