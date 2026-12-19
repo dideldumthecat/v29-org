@@ -154,7 +154,7 @@
                                     {% if item.thumb %}
                                         <div class="cell media-cell"
                                             style="grid-row: {{ row.grid_row }}; grid-column: {{ item.col_start }} / span {{ item.span }}">
-                                            <button type="button" class="thumbnail-button" aria-label="Galerie öffnen: {{ item.title|e }}">
+                                            <button type="button" class="thumbnail-button" data-slug="{{ item.slug|e('html_attr') }}" aria-label="Galerie öffnen: {{ item.title|e }}">
                                                 {% if item.thumb.format == 'video' %}
                                                     <video class="thumbnail" data-src="{{ item.thumb.src|e('esc_url') }}" muted loop playsinline preload="metadata" aria-hidden="true"
                                                         data-media="{{ item.media_json|e('html') }}"></video>

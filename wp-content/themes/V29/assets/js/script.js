@@ -267,7 +267,7 @@ function setPageInert(inert) {
 // The element that opened the lightbox gets the focus back when it closes.
 let lightboxOpener = null;
 
-function openLightbox(mediaData, hash, opener = document.activeElement) {
+function openLightbox(mediaData, url, opener = document.activeElement) {
     mediaList = mediaData;
     activeIndex = 0;
 
@@ -276,7 +276,7 @@ function openLightbox(mediaData, hash, opener = document.activeElement) {
     // The history entry lets the back gesture close the lightbox instead of leaving the page.
     if (!isLightboxOpen()) {
         lightboxOpener = opener;
-        history.pushState({ v29Lightbox: true }, "", hash ? "#" + hash : undefined);
+        history.pushState({ v29Lightbox: true }, "", url);
     }
 
     lightbox.style.display = "flex";
@@ -570,12 +570,17 @@ track.addEventListener("scroll", () => {
     }, 100);
 });
 
+// The history entry of the gallery carries the path of its item.
+function openItemGallery(button) {
+    const media = JSON.parse(button.querySelector(".thumbnail").dataset.media);
+
+    openLightbox(media, `/${encodeURIComponent(button.dataset.slug)}/${location.search}`, button);
+}
+
 document.querySelectorAll(".thumbnail-button").forEach((button) => {
     button.addEventListener("click", (e) => {
         e.stopPropagation();
-
-        const media = JSON.parse(button.querySelector(".thumbnail").dataset.media);
-        openLightbox(media, undefined, button);
+        openItemGallery(button);
     });
 });
 
@@ -764,21 +769,42 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // ------------------------------
-// Beim Laden automatisch zu Today-Line
+// Beim Laden: zum Deep-Link-Item oder zur Today-Line
 // ------------------------------
-window.addEventListener("load", () => {
-    requestAnimationFrame(() => {
+// The server names the deep link in the config when it has resolved the request as one ("/soli-staemme/").
+const deepLink = timelineConfig.deepLink;
+
+function findDeepLinkButton() {
+    return deepLink?.type === "item" ? document.querySelector(`.thumbnail-button[data-slug="${CSS.escape(deepLink.slug)}"]`) : null;
+}
+
+// One run after the load event, when the layout has settled: the timeline is centered on the item of a deep link or on
+// the today line, then the gallery of the deep link opens. The lazy loading of the thumbnails waits for it (timelinePositioned).
+const timelinePositioned = new Promise((resolve) => {
+    window.addEventListener("load", () => {
         requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                const deepLinkButton = findDeepLinkButton();
 
-            window.scrollTo({ top: 0, behavior: "auto" });
+                refreshTodayPosition();
 
-            refreshTodayPosition();
+                if (deepLinkButton) {
+                    deepLinkButton.scrollIntoView({ behavior: "instant", block: "center", inline: "center" });
+                } else {
+                    window.scrollTo({ top: 0, behavior: "auto" });
+                    timelineContainer.scrollLeft = todayPosition - timelineContainer.clientWidth / 2;
+                }
 
-            timelineContainer.scrollLeft =
-                todayPosition - timelineContainer.clientWidth / 2;
+                updateTodayLine();
 
-            updateTodayLine();
+                if (deepLinkButton) {
+                    // The entry of the page loses the path; the entry that the lightbox pushes carries it.
+                    history.replaceState(null, "", "/" + location.search);
+                    openItemGallery(deepLinkButton);
+                }
 
+                resolve();
+            });
         });
     });
 });
@@ -789,7 +815,7 @@ window.addEventListener("load", () => {
 function openLegal(name, opener) {
     const template = document.getElementById("legal-" + name);
 
-    if (template) openLightbox([{ format: "page", html: template.innerHTML, title: template.dataset.title }], name, opener);
+    if (template) openLightbox([{ format: "page", html: template.innerHTML, title: template.dataset.title }], "#" + name, opener);
 }
 
 document.querySelectorAll("[data-legal]").forEach((link) => {
@@ -863,14 +889,8 @@ document.addEventListener("visibilitychange", () => {
 // Thumbnails tragen ihre Quelle in data-src: thumbnailLoader weist sie zu,
 // sobald ein Thumbnail in die Nähe des sichtbaren Timeline-Ausschnitts kommt;
 // thumbnailPlayer spielt die Thumbnail-Videos nur, solange sie sichtbar sind.
-// Beobachtet wird erst, nachdem das Laden die Timeline auf "Heute" gescrollt hat.
+// Beobachtet wird erst, nachdem das Laden die Timeline auf "Heute" oder das Deep-Link-Item gescrollt hat.
 let deferredMediaStarted = false;
-
-const timelinePositioned = new Promise((resolve) => {
-    window.addEventListener("load", () => {
-        requestAnimationFrame(() => requestAnimationFrame(resolve));
-    });
-});
 
 // Ends the placeholder of a media cell. An error ends it too, so the shimmer does not run forever.
 document.querySelectorAll(".thumbnail").forEach((thumbnail) => {

@@ -42,3 +42,4 @@ require_once get_template_directory() . '/inc/admin-gallery-caption-editor.php';
 require_once get_template_directory() . '/inc/admin-security-hardening.php';
 require_once get_template_directory() . '/inc/block-button-variations.php';
 require_once get_template_directory() . '/inc/template-timeline.php';
+require_once get_template_directory() . '/inc/deep-links.php';

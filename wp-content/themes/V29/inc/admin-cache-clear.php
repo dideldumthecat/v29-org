@@ -1,8 +1,12 @@
 <?php
 /**
  * Empties the WP Super Cache when timeline content changes without a timeline
- * item save: the Years options page, the v29_row lanes (terms and row_order)
- * and pages shown as gallery slides.
+ * item save: the Years options page, the v29_row lanes (terms and row_order),
+ * pages shown as gallery slides and items that stop being published. WP Super
+ * Cache itself empties the cache when a published item is saved or published
+ * (its clean_post_cache hook ignores whether the post type is public) but not
+ * when one is unpublished, and the cached copies include the item URLs of
+ * inc/deep-links.php.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -26,6 +30,12 @@ add_action( 'save_post_page', function ( $post_id ) {
 		v29_clear_page_cache();
 	}
 } );
+
+add_action( 'transition_post_status', function ( $new_status, $old_status, $post ) {
+	if ( $post->post_type === 'v29_timeline_item' && $old_status === 'publish' && $new_status !== 'publish' ) {
+		v29_clear_page_cache();
+	}
+}, 10, 3 );
 
 add_action( 'created_v29_row', 'v29_clear_page_cache' );
 add_action( 'edited_v29_row', 'v29_clear_page_cache' );

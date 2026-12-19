@@ -54,6 +54,7 @@ function v29_get_timeline_js_config() {
 
     return [
         'startYear'     => $columns[0]['year'],   // = bounds start_year
+        'deepLink'      => get_query_var( 'v29_deep_link' ) ?: null,   // { type: 'item', slug }, set by inc/deep-links.php
         'monthsPerYear' => $months_per_year,       // past/present year → month count; future year → 1
         'photoSwipeVersion' => substr( md5_file( get_template_directory() . '/assets/vendor/photoswipe/photoswipe.esm.min.js' ), 0, 8 ),
     ];
@@ -230,6 +231,7 @@ function v29_build_media_item( $post_id, $col_map ) {
 
     return [
         'item_type'  => 'media',
+        'slug'       => rawurldecode( get_post_field( 'post_name', $post_id ) ),
         'title'      => get_the_title( $post_id ),
         'thumb'      => $thumb,
         'media_json' => wp_json_encode( $media, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ),
