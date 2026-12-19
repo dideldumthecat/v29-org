@@ -638,6 +638,28 @@ body.lightbox-open {
     cursor: pointer;
 }
 
+/* The desktop layout keeps its gap, its padding of half the track on each side and its slide width. On a touch screen
+   the track scrolls and snaps like the mobile one; the padding lets the first and last slide snap to the center. The
+   mobile query below sets the same values again. */
+@media (pointer: coarse) {
+    .lightbox-track {
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+    }
+
+    .lightbox-item {
+        scroll-snap-align: center;
+        scroll-snap-stop: always;
+    }
+}
+
 .lightbox-item:not(.is-page) {
     display: flex;
     flex-direction: column;

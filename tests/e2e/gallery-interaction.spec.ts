@@ -1,17 +1,17 @@
 import { type Page } from "@playwright/test";
-import { expect, test, rectOf, expectNear, openTimeline, lightbox, slides, activeSlideIndex, openGallery, expectActiveSlideCentered, expectActiveSlide, openSyntheticGallery, viewer, closeButton, previousArrow, nextArrow, syntheticMedia, historyState, openViewer, svgImage, syntheticWide, zoomOutButton, zoomInButton, zoomDisplay } from "./helpers";
+import { expect, test, rectOf, expectNear, openTimeline, lightbox, slides, activeSlideIndex, openGallery, expectActiveSlideCentered, expectActiveSlide, scrollTrackToSlide, openSyntheticGallery, viewer, closeButton, previousArrow, nextArrow, syntheticMedia, historyState, openViewer, svgImage, syntheticWide, zoomOutButton, zoomInButton, zoomDisplay } from "./helpers";
 
 declare const zoomViewer: any;
+
+async function swipe(page: Page, xDistance: number, yDistance: number, from = { x: 195, y: 300 }) {
+    const client = await page.context().newCDPSession(page);
+
+    await client.send("Input.synthesizeScrollGesture", { ...from, xDistance, yDistance, gestureSourceType: "touch", speed: 1200 });
+}
 
 test.describe("Galerie mobil: Wischen mit dem Finger", () => {
     test.skip(({ browserName }) => browserName !== "chromium", "Touch-Gesten per CDP nur in Chromium");
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-
-    async function swipe(page: Page, xDistance: number, yDistance: number) {
-        const client = await page.context().newCDPSession(page);
-
-        await client.send("Input.synthesizeScrollGesture", { x: 195, y: 300, xDistance, yDistance, gestureSourceType: "touch", speed: 1200 });
-    }
 
     test("Horizontaler Wisch wechselt die Slide, die Slide rastet mittig ein", async ({ page }) => {
         await openGallery(page, ["image", "image", "image"]);
@@ -33,6 +33,101 @@ test.describe("Galerie mobil: Wischen mit dem Finger", () => {
 
         expect(await activeSlideIndex(page)).toBe(0);
         await expectActiveSlideCentered(page);
+    });
+});
+
+// Tablets zeigen das Desktop-Layout, aber der Track scrollt und rastet per Finger. hasTouch genügt, damit (pointer: coarse)
+// in Chromium, Firefox und WebKit greift; isMobile ist nicht nötig.
+for (const [name, viewport] of [
+    ["Hochformat", { width: 820, height: 1180 }],
+    ["Querformat", { width: 1180, height: 820 }]
+] as const) {
+    test.describe(`Galerie Tablet ${name}: Wischen mit dem Finger`, () => {
+        test.use({ viewport, hasTouch: true });
+
+        const middle = { x: viewport.width / 2, y: viewport.height / 2 };
+        const trackStyle = (page: Page) => page.locator("#lightbox-track").evaluate((element) => ({ overflowX: getComputedStyle(element).overflowX, gap: getComputedStyle(element).columnGap, coarse: matchMedia("(pointer: coarse)").matches, mobileLayout: matchMedia("(max-width: 800px), (orientation: landscape) and (max-height: 500px)").matches }));
+        const slidePitch = async (page: Page) => (await rectOf(slides(page).nth(1))).left - (await rectOf(slides(page).nth(0))).left;
+
+        test("Desktop-Layout mit scrollbarem Track: pointer coarse greift, Maße bleiben", async ({ page }) => {
+            await openSyntheticGallery(page, syntheticMedia(3));
+
+            expect(await trackStyle(page)).toEqual({ overflowX: "auto", gap: "60px", coarse: true, mobileLayout: false });
+        });
+
+        test("Erste und letzte Slide rasten mittig ein", async ({ page }) => {
+            await openSyntheticGallery(page, syntheticMedia(3));
+            await expectActiveSlideCentered(page);
+
+            await scrollTrackToSlide(page, 2);
+            await expectActiveSlide(page, 2);
+            await expectActiveSlideCentered(page);
+        });
+
+        test.describe("Gesten", () => {
+            test.skip(({ browserName }) => browserName !== "chromium", "Touch-Gesten per CDP nur in Chromium");
+
+            test("Horizontaler Wisch wechselt die Slide, die Slide rastet mittig ein", async ({ page }) => {
+                await openSyntheticGallery(page, syntheticMedia(3));
+                const distance = (await slidePitch(page)) * 0.8;
+
+                await swipe(page, -distance, 0, middle);
+                await expectActiveSlide(page, 1);
+                await expectActiveSlideCentered(page);
+
+                await swipe(page, distance, 0, middle);
+                await expectActiveSlide(page, 0);
+                await expectActiveSlideCentered(page);
+            });
+
+            test("Wisch über das aktive Bild öffnet weder den Viewer noch schließt er die Galerie", async ({ page }) => {
+                await openSyntheticGallery(page, syntheticMedia(3));
+
+                await swipe(page, -(await slidePitch(page)) * 0.8, 0, middle);
+                await expectActiveSlide(page, 1);
+                await expect(viewer(page)).toHaveCount(0);
+                await expect(lightbox(page)).toBeVisible();
+            });
+
+            test("Vertikaler Wisch auf einer Seiten-Slide scrollt die Lightbox, ohne die Slide zu wechseln", async ({ page }) => {
+                await openGallery(page, ["page", "image"]);
+
+                await swipe(page, 0, -400, middle);
+                await expect.poll(() => page.evaluate(() => document.getElementById("lightbox")!.scrollTop), { message: "Lightbox scrollt vertikal" }).toBeGreaterThan(0);
+
+                expect(await activeSlideIndex(page)).toBe(0);
+                await expectActiveSlideCentered(page);
+            });
+        });
+
+        test("Tap auf die Nachbar-Slide navigiert, Tap auf das aktive Bild öffnet den Viewer, Tap auf das Glas schließt", async ({ page }) => {
+            await openSyntheticGallery(page, syntheticMedia(3));
+
+            const neighbor = await rectOf(slides(page).nth(1).locator(".lightbox-media"));
+
+            await page.touchscreen.tap(neighbor.left + 4, neighbor.top + 4);
+            await expectActiveSlide(page, 1);
+            await expectActiveSlideCentered(page);
+            await expect(viewer(page)).toHaveCount(0);
+
+            await page.locator(".lightbox-item.is-active .lightbox-media img").tap();
+            await expect(viewer(page)).toBeVisible();
+            await viewer(page).tap({ position: { x: 5, y: viewport.height - 5 } });
+            await expect(viewer(page)).toHaveCount(0);
+
+            await page.touchscreen.tap(5, viewport.height - 5);
+            await expect(lightbox(page)).toBeHidden();
+        });
+    });
+}
+
+test.describe("Galerie Desktop ohne Touch: Track bleibt ohne Scroll", () => {
+    test("overflow-x ist hidden, die Maße bleiben", async ({ page }) => {
+        await openSyntheticGallery(page, syntheticMedia(3));
+
+        const style = await page.locator("#lightbox-track").evaluate((element) => ({ overflowX: getComputedStyle(element).overflowX, gap: getComputedStyle(element).columnGap, coarse: matchMedia("(pointer: coarse)").matches }));
+
+        expect(style).toEqual({ overflowX: "hidden", gap: "60px", coarse: false });
     });
 });
 
